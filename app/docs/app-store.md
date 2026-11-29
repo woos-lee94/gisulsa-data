@@ -334,6 +334,10 @@ The app is an independent study aid and is not affiliated with HRD Korea or any 
 가릴 곳을 살짝 꾹 눌렀다가 그으면 테이프가 붙고, 그냥 밀면 화면이 움직이도록 바꿨습니다.
 ```
 
+## 3.3.2 보내는 순서(심사 없음)
+
+분석 탭 글자 겹침·줄바꿈 고침(`web/`만). PowerShell 순서의 마지막 줄을 `npm run ota`로.
+
 ## 3.3.1 보내는 순서(심사 없음)
 
 초기화가 시험 일정·설정을 남기고 오늘부터 기록하게 바꾼 것(`web/`만)이라 네이티브 지문이 3.2.0과 같다. PowerShell 순서의 마지막 줄을 `npm run ota`로. 관리자 휴대폰은 업데이트한 뒤 한 번 열어 둔다(3.3.0 초기화로 기본 일정이 됐으면 저장소 일정으로 되돌리고 예약 작업에 다시 보낸다). Firebase 규칙·App Privacy는 그대로.

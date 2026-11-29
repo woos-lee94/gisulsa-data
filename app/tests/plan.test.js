@@ -2785,6 +2785,9 @@ function runWeek(W, sets, st) {
       `76-1. 초기화한 날부터: 밀린 세트·옮긴 것 없음, 이번 주 세트 핵심 ${cl && cl.a}/${cl && cl.b}(목·금), 넘침 단계 ${B.lv || 0}(${late().join(',')})`);
     const A = pe.anaCalc(t); let n = 0; for (let x = t; x < pe.PLAN().target.d; x = add(x, 1)) { const g = new Date(x + 'T12:00:00').getDay(); if (g >= 1 && g <= 5) n++; }
     ok(A.total === n && !A.lag, `76-1. 분석도 초기화한 날부터(계획 ${A.total}, 밀림 ${A.lag || 0})`);
+    await show('#ana'); const al = [...V$().querySelectorAll('svg.achart text.al')].map(x => Number(x.getAttribute('y'))).sort((a, b) => a - b);
+    ok(A.actAvg == null && !/하루 평균 0분/.test(V$().textContent) && al.length && al.every((y, i) => !i || y - al[i - 1] >= 15),
+      `76-1. 분석: 7일이 안 되면 하루 평균을 내지 않음, 그래프 끝 이름표가 겹치지 않음(y ${al.join(',')})`);
     await show('#today'); ok(!/다른 날로 옮긴 것|놓아준 것|밀린 몫/.test(V$().textContent), '76-1. 오늘 화면에 "다른 날로 옮긴 것·놓아준 것·밀린 몫" 없음');
     IO.ask = ask0; SERVER = null;
     // 76-2. 3.3.0 초기화로 기본 일정이 된 기록(저장소 일정이 시작한 뒤 만든 기록, 시작일 = PLAN_START): 저장소 일정(시작·목표 회차)을 따르고, 만든 날부터 기록
