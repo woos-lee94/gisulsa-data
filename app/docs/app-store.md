@@ -334,6 +334,10 @@ The app is an independent study aid and is not affiliated with HRD Korea or any 
 가릴 곳을 살짝 꾹 눌렀다가 그으면 테이프가 붙고, 그냥 밀면 화면이 움직이도록 바꿨습니다.
 ```
 
+## 3.3.3 보내는 순서(심사 없음)
+
+분석 머리 줄에 달력 날 수(D-day)와 그중 평일 수를 함께(`web/`만). PowerShell 순서의 마지막 줄을 `npm run ota`로.
+
 ## 3.3.2 보내는 순서(심사 없음)
 
 분석 탭 글자 겹침·줄바꿈 고침(`web/`만). PowerShell 순서의 마지막 줄을 `npm run ota`로.

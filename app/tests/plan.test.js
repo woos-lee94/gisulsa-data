@@ -2786,6 +2786,8 @@ function runWeek(W, sets, st) {
     const A = pe.anaCalc(t); let n = 0; for (let x = t; x < pe.PLAN().target.d; x = add(x, 1)) { const g = new Date(x + 'T12:00:00').getDay(); if (g >= 1 && g <= 5) n++; }
     ok(A.total === n && !A.lag, `76-1. 분석도 초기화한 날부터(계획 ${A.total}, 밀림 ${A.lag || 0})`);
     await show('#ana'); const al = [...V$().querySelectorAll('svg.achart text.al')].map(x => Number(x.getAttribute('y'))).sort((a, b) => a - b);
+    const ak = (V$().querySelector('.dcard.ana .ak') || {}).textContent || '', dn = Math.round((new Date(pe.PLAN().target.d + 'T12:00:00') - new Date(t + 'T12:00:00')) / 864e5);
+    ok(ak === `시험까지 ${dn}일(D-${dn}) · 그중 평일 ${n}일`, `76-1. 분석 머리: "${ak}"(오늘 화면의 D-day와 같은 날 수, 그중 평일)`);
     ok(A.actAvg == null && !/하루 평균 0분/.test(V$().textContent) && al.length && al.every((y, i) => !i || y - al[i - 1] >= 15),
       `76-1. 분석: 7일이 안 되면 하루 평균을 내지 않음, 그래프 끝 이름표가 겹치지 않음(y ${al.join(',')})`);
     await show('#today'); ok(!/다른 날로 옮긴 것|놓아준 것|밀린 몫/.test(V$().textContent), '76-1. 오늘 화면에 "다른 날로 옮긴 것·놓아준 것·밀린 몫" 없음');

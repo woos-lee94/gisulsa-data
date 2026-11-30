@@ -14,7 +14,7 @@ const INTERVALS=[0,1,3,7,14,30,60];
 const REVIEW_STEPS=[1,3,7,14,30];
 const KEY='pe_state_v1', SKEY='pe_sets_v1';
 const DATA_DEFAULT='https://raw.githubusercontent.com/woos-lee94/gisulsa-data/main/data/';
-const APP_VER='3.3.2';
+const APP_VER='3.3.3';
 const MOCK_GRADE_SINCE='2026-11-01';            /* v3.0.0을 내는 날. 이 날짜 전 모의고사는 "채점 받았어요"를 묻지 않는다 */
 const BUDGET_DEF={wd:180,sat:300,sun:240};       /* 하루 공부 시간(분) 기본값: 평일·토요일·일요일과 공휴일(S.settings.budget, budgetOf) */
 const PLAN_START=(window.PE_EXAM&&PE_EXAM.defaults.start)||'2026-10-19';
@@ -2518,7 +2518,7 @@ function vAna(){const A=anaCalc(),t=A.t,T=anaTips(A),pd=A.done-A.soFar;
   const tiles=[['지금까지',`${A.done}/${A.arrived}`,'핵심을 끝낸 세트 / 온 세트'],['계획보다',pd>=0?`+${pd}`:String(pd),'지금까지 계획한 세트 수와 견줘'],['최근 속도',A.few?'—':(A.rate*5).toFixed(1),A.few?'1주가 지나면 셈해요':'주에 끝낸 세트 · 계획은 5'],['필요한 속도',A.left?(A.need*5).toFixed(1):'—','시험 전까지 다 하려면 주에 끝낼 세트']];
   const rows=[['세트 핵심(용어·퀴즈)',[A.done,A.arrived]],['숙제 필수(쓰기·단답·목차·그림)',A.hw],['논술 실전(필수인 단계)',A.es],['세트 복습 제때(기한 다음 날까지)',A.rv],['주간 모의고사 교시',A.mk]].filter(([,v])=>v[1]);
   const WK=A.weeks.filter(w=>w.W<=t).slice(-10).reverse();
-  return head+`<div class="dcard ana ${A.cover>=.995||!A.remain?'good':A.cover>=.8?'mid':'low'}"><p class="ak">시험까지 · 남은 평일 ${A.left}일</p><h3>${esc(big)}</h3><p class="ds">${esc(sub)}</p><p class="ds">${esc(lagT)}</p></div>
+  return head+`<div class="dcard ana ${A.cover>=.995||!A.remain?'good':A.cover>=.8?'mid':'low'}"><p class="ak">${esc((n=>n>0?`시험까지 ${n}일(D-${n}) · 그중 평일 ${wdN(t,addDays(A.ex,-1))}일`:`남은 평일 ${A.left}일`)(diffDays(t,A.ex)))}</p><h3>${esc(big)}</h3><p class="ds">${esc(sub)}</p><p class="ds">${esc(lagT)}</p></div>
   <div class="atiles">${tiles.map(([k,v,d])=>`<div class="atile"><span class="k">${esc(k)}</span><b class="num">${esc(v)}</b><span class="d">${esc(d)}</span></div>`).join('')}</div>
   ${sec('세트 누적','계획과 한 것',anaChart(A))}
   ${sec('개선하려면','',`<div class="group">${T.map(([h,d,a])=>a?row({t:esc(h),d:esc(d),act:'go',data:{h:a}}):row({t:esc(h),d:esc(d)})).join('')}</div>`)}
@@ -2526,7 +2526,7 @@ function vAna(){const A=anaCalc(),t=A.t,T=anaTips(A),pd=A.done-A.soFar;
   ${sec('항목별','지금까지 온 것',`<div class="group plain"><table class="t atab"><thead><tr><th>항목</th><th>한 것</th><th>비율</th></tr></thead><tbody>${rows.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="num">${v[0]}/${v[1]}</td><td class="num">${pctTxt(v)}</td></tr>`).join('')}
     <tr><td>카드 복습 밀린 카드</td><td class="num">${A.cards}장</td><td></td></tr>${A.actAvg!=null?`<tr><td>${actLab(A)} 하루 평균 공부</td><td class="num">${esc(mfmt(A.actAvg))}</td><td></td></tr>`:''}</tbody></table></div>`)}
   ${sec('주별','최근 10주',`<div class="group plain"><table class="t atab wk"><thead><tr><th>주</th><th>온 세트</th><th>끝냄</th><th>숙제</th><th>모의</th><th>점수</th></tr></thead><tbody>${WK.map(w=>`<tr><td>${esc(weekLabel(w.w))}<small>${esc(md(w.W))}</small></td><td class="num">${w.got}</td><td class="num">${w.wd}</td><td class="num">${w.hw==null?'—':Math.round(w.hw*100)+'%'}</td><td class="num">${w.mock?w.mock[0]+'/'+w.mock[1]:'—'}</td><td class="num">${w.p==null?'—':w.p+'%'}</td></tr>`).join('')}</tbody></table><p class="note">끝냄 = 그 주에 용어 읽기·세트 퀴즈를 끝낸 세트(지난 세트 포함) · 숙제 = 그 주 세트의 숙제 필수 칸 · 점수 = 지난주 기록의 이번 주 점수</p></div>`)}
-  <p class="note">계획한 세트는 준비 시작일부터 시험 전날까지의 평일 수예요(평일마다 세트 하나). 속도는 최근 4주에 용어 읽기·세트 퀴즈를 끝낸 세트 수, 예상은 그 속도로 남은 평일을 다 쓸 때예요. 끝낸 날은 학습 달력 기록으로 봐요.</p>`;}
+  <p class="note">계획한 세트는 준비 시작일부터 시험 전날까지의 평일 수예요(평일마다 세트 하나). 토·일요일은 세지 않아서 오늘 화면의 D-day(달력 날 수)보다 작아요. 속도는 최근 4주에 용어 읽기·세트 퀴즈를 끝낸 세트 수, 예상은 그 속도로 남은 평일을 다 쓸 때예요. 끝낸 날은 학습 달력 기록으로 봐요.</p>`;}
 /* ════════ 15. 세션(카드·퀴즈·빈칸·목차 공통) ════════ */
 /* SES.kind: 세션을 연 곳(rev 세트 복습, flash 세트 카드 넘겨 보기, gq 용어 퀴즈, wrong 오답, cards 카드 복습, study·free·stars·mcq·recall·cloze·fill·outline).
    SES.done: 끝낸 항목 번호(답 고름·매김·채점·빈칸 채점, 넘겨 보기는 뒷면 본 카드). SES.acc: "이어서"로 이어 붙인 세션이 앞 세션에서 한 수 {d,step,a,n} */
