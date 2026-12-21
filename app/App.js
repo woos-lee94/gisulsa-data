@@ -292,6 +292,9 @@ export default function App() {
       if (op === 'fig-get') return member.figGet(String(a.cid || ''));
       if (op === 'fig-set') return member.figSet(String(a.cid || ''), String(a.b64 || ''), String(a.type || ''), Number(a.w), Number(a.h));
       if (op === 'fig-del') return member.figDel(String(a.cid || ''));
+      // 회원 현황(3.4.0): 회원 앱이 앱을 연 날·공부 요약을 보냄 · 관리자 목록
+      if (op === 'stat-push') return member.statPush(a);
+      if (op === 'stat-list') return member.statList();
       if (op === 'msg-send') return sendMsg(String(a.text || ''), 'app');
       if (op === 'set') return member.setStatus(String(a.uid), String(a.status));
       if (op === 'del') return member.removeMember(String(a.uid), String(a.id || ''));

@@ -8,6 +8,7 @@ rules_version = '2';
 // replies/{자동 ID}: 관리자가 보낸 답장(3.1.3부터, 승인·거절과 함께 보낼 수 있다)
 // config/plan: 관리자 앱의 시험 일정(3.2.1부터). 예약 작업(세트·모의고사를 만드는 Claude)이 로그인 없이 읽고 같은 일정으로 맞춘다
 // figs/{카드 번호}: 관리자가 단답 답안지 그림 칸에 넣은 그림(3.2.7부터). 승인된 회원 모두가 본다
+// stats/{uid}: 회원 현황(3.4.0부터). 앱을 연 날과 공부 요약을 회원 앱이 쓰고 관리자만 모두 읽는다
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
@@ -108,6 +109,29 @@ service cloud.firestore {
         && request.resource.data.h is int && request.resource.data.h >= 1 && request.resource.data.h <= 4000
         && request.resource.data.at == request.time;
       allow delete: if isAdmin();
+    }
+
+    // stats/{uid}: 회원 현황(3.4.0). 승인된 회원의 앱이 자기 것만 쓰고(아이디는 회원 문서와 같게, 서버 시각), 관리자가 모두 읽는다. 본인·관리자는 지운다(아이디 지우기·삭제 때 함께).
+    // days 앱을 연 날 "2026-12-01 2026-12-02 …"(1000일까지) · wk 이번 주 필수 % · lw 지난주 % (-1은 점수 없는 주) · streak 연속 학습 일 · done 핵심을 끝낸 세트 · due 온 세트
+    // act7 최근 하루 평균 공부 분 · pct 시험 전날까지 끝낼 세트 어림 % · wkn 주차(-1 준비 전) · tr 목표 회차 · exam 그 시험 날 · ver 앱 버전 · at 서버 시각
+    match /stats/{uid} {
+      function optInt(d, k, lo, hi) { return !(k in d) || (d[k] is int && d[k] >= lo && d[k] <= hi); }
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if signedIn() && request.auth.uid == uid && approved()
+        && request.resource.data.keys().hasOnly(['id', 'days', 'wk', 'lw', 'streak', 'done', 'due', 'act7', 'pct', 'wkn', 'tr', 'exam', 'ver', 'at'])
+        && request.resource.data.keys().hasAll(['id', 'days', 'at'])
+        && request.resource.data.id == get(/databases/$(db)/documents/members/$(request.auth.uid)).data.id
+        && request.resource.data.days is string && request.resource.data.days.size() <= 11000
+        && request.resource.data.days.matches('^(20[0-9]{2}-[01][0-9]-[0-3][0-9]( 20[0-9]{2}-[01][0-9]-[0-3][0-9])*)?$')
+        && optInt(request.resource.data, 'wk', -1, 100) && optInt(request.resource.data, 'lw', -1, 100)
+        && optInt(request.resource.data, 'streak', 0, 5000) && optInt(request.resource.data, 'done', 0, 5000) && optInt(request.resource.data, 'due', 0, 5000)
+        && optInt(request.resource.data, 'act7', 0, 1440) && optInt(request.resource.data, 'pct', 0, 100) && optInt(request.resource.data, 'wkn', -1, 200)
+        && (!('tr' in request.resource.data) || (request.resource.data.tr is string && request.resource.data.tr.matches('^[0-9]{3}$')))
+        && (!('exam' in request.resource.data) || isDate(request.resource.data.exam))
+        && (!('ver' in request.resource.data) || (request.resource.data.ver is string && request.resource.data.ver.matches('^[0-9]{1,2}[.][0-9]{1,2}[.][0-9]{1,2}$')))
+        && request.resource.data.at == request.time;
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
     }
 
     // config/plan: 관리자 앱이 시험 일정을 저장할 때 쓴다(관리자만, 칸과 형식이 정해진 문자열만, 서버 시각).

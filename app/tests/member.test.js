@@ -228,6 +228,29 @@ const owner = (method, path, body) => fetch(`${FS}/${path}`, { method, headers: 
   ok(await forgeFig('X1', { ...ff, by: { stringValue: 'x' } }) === 403 && await forgeFig('X1', ff, false) === 403 && await forgeFig('a.b', ff) === 403, '모르는 칸·서버 시각 없이·이상한 번호 → 거부');
   ok(await admin.figDel('K31') === true && await admin.figDel('X1') === true && (await A2.figList()).length === 0, '관리자: 지우기 → 목록 비움');
 
+  // 회원 현황(3.4.0): 승인된 회원 앱이 자기 것만 쓰고(앱을 연 날은 서버와 합침), 관리자만 모두 읽는다
+  const a2u = (await A2.auth()).uid;
+  ok(await A2.statPush({ days: ['2026-12-01', '2026-12-02', 'bad', '2026-13'], wk: 87, lw: 64, streak: 3, done: 12, due: 14, act7: 95, pct: 81, wkn: 6, tr: '142', exam: '2027-05-15', ver: '3.4.0', junk: 'x' }) === 2,
+    '승인된 회원: 보내기(형식이 맞는 날만, 모르는 칸은 뺌)');
+  ok(await A2.statPush({ days: '2026-12-02 2026-12-03', wk: 250, act7: -5 }) === 3, '다시 보내면 서버에 있던 날과 합침(이 휴대폰 기록이 줄어도 남음)');
+  const sl = await admin.statList(), sm = sl.find(x => x.uid === a2u);
+  ok(sm && sm.id === 'kim' && sm.days.join() === '2026-12-01,2026-12-02,2026-12-03' && sm.wk === 100 && sm.act7 === 0 && !('lw' in sm) && /^20\d\d-/.test(sm.at), '관리자: 목록(날짜 배열, 범위로 자른 값, 보내지 않은 칸 없음, 서버 시각)');
+  ok(await err(A2.statList()) === 'denied', '회원은 회원 현황 목록을 못 봄');
+  ok(await B.statPush({ days: ['2026-12-01'] }) === false && await P0.statPush({ days: ['2026-12-01'] }) === false && await phone().statPush({}) === false, '거절·승인 대기·아이디 없는 휴대폰은 보내지 않음(앱 쪽)');
+  const forgeStat = async (who, uid, fields, transform = true) => { const t = await who.auth(); return (await fetch(`${FS}:commit`, { method: 'POST', headers: { Authorization: 'Bearer ' + t.idToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [{ update: { name: `projects/${PROJECT}/databases/(default)/documents/stats/${uid}`, fields }, updateTransforms: transform ? [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] : [] }] }) })).status; };
+  const sf = { id: { stringValue: 'kim' }, days: { stringValue: '2026-12-01 2026-12-04' }, wk: { integerValue: '50' } };
+  ok(await forgeStat(A2, a2u, sf) === 200, '규칙대로 쓴 현황은 통과(대조군)');
+  const b1u = (await B.auth()).uid;
+  ok(await forgeStat(B, b1u, { ...sf, id: { stringValue: 'lee' } }) === 403, '거절된 회원이 직접 쓰기 → 거부');
+  ok(await forgeStat(A2, b1u, { ...sf, id: { stringValue: 'lee' } }) === 403 && await forgeStat(A2, a2u, { ...sf, id: { stringValue: 'lee' } }) === 403, '남의 현황·남의 아이디로 쓰기 → 거부');
+  ok(await forgeStat(A2, a2u, { ...sf, days: { stringValue: '2026-12-01,2026-12-02' } }) === 403 && await forgeStat(A2, a2u, { ...sf, days: { stringValue: '<b>x</b>' } }) === 403
+    && await forgeStat(A2, a2u, { ...sf, days: { stringValue: Array(1100).fill('2026-12-01').join(' ') } }) === 403, '날짜 형식이 다르거나 너무 길면 → 거부');
+  ok(await forgeStat(A2, a2u, { ...sf, wk: { integerValue: '101' } }) === 403 && await forgeStat(A2, a2u, { ...sf, wk: { stringValue: '50' } }) === 403 && await forgeStat(A2, a2u, { ...sf, ver: { stringValue: '3.4.0<script>' } }) === 403,
+    '범위 밖·형식이 다른 칸 → 거부');
+  ok(await forgeStat(A2, a2u, { ...sf, note: { stringValue: 'x' } }) === 403 && await forgeStat(A2, a2u, sf, false) === 403, '모르는 칸·서버 시각 없이 → 거부');
+  ok((await owner('GET', `stats/${b1u}`)).status === 404, '막힌 쓰기는 문서를 만들지 않음');
+
   // 인터넷이 없으면: 확인은 실패하지만 마지막 상태는 남아 있다
   const off = phone(aStore, async () => { throw new TypeError('Network request failed'); });
   ok(await err(off.check()) === 'offline' && (await off.cached()).state === 'approved', '오프라인: 확인 실패, 마지막 승인 상태는 남음');
@@ -236,14 +259,17 @@ const owner = (method, path, body) => fetch(`${FS}/${path}`, { method, headers: 
   const r = await A2.remove();
   ok(r.state === 'none' && !aStore.m.size, 'A: 아이디 지우기 → 키체인 비움');
   ok(!(await admin.msgs()).some(x => x.uid === a1.uid) && (await admin.msgs()).some(x => x.id === 'lee'), 'A가 보낸 문자도 함께 지워짐(B 문자는 그대로)');
+  ok(!(await admin.statList()).some(x => x.uid === a2u), 'A의 회원 현황도 함께 지워짐');
   const ownerGet = await owner('GET', `ids/kim`);
   ok(ownerGet.status === 404, 'kim 아이디 문서도 지워짐');
   const E = phone();
   ok((await E.register('kim', '')).state === 'pending', '다른 휴대폰이 kim을 새로 만들 수 있음');
 
   // 관리자 정리: 회원 지우기
+  await owner('PATCH', `stats/${b1.uid}`, { fields: { id: { stringValue: 'lee' }, days: { stringValue: '2026-12-01' } } });
   await admin.removeMember(b1.uid, 'lee');
   ok((await B.check()).state === 'none', '관리자가 B를 지우면 B는 처음 화면');
+  ok((await owner('GET', `stats/${b1.uid}`)).status === 404, '관리자가 지우면 회원 현황도 함께 지움');
   ok(await admin.delReplies((await admin.replies()).map(x => x.rid)) === 2 && (await admin.replies()).length === 0, '관리자: 답장 지우기');
   // 아이디 지우기는 받은 답장도 함께 지운다
   const G = phone(); const g1 = await G.register('gwon', '');

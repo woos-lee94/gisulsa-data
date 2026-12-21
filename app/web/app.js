@@ -14,7 +14,7 @@ const INTERVALS=[0,1,3,7,14,30,60];
 const REVIEW_STEPS=[1,3,7,14,30];
 const KEY='pe_state_v1', SKEY='pe_sets_v1';
 const DATA_DEFAULT='https://raw.githubusercontent.com/woos-lee94/gisulsa-data/main/data/';
-const APP_VER='3.3.3';
+const APP_VER='3.4.0';
 const MOCK_GRADE_SINCE='2026-11-01';            /* v3.0.0을 내는 날. 이 날짜 전 모의고사는 "채점 받았어요"를 묻지 않는다 */
 const BUDGET_DEF={wd:180,sat:300,sun:240};       /* 하루 공부 시간(분) 기본값: 평일·토요일·일요일과 공휴일(S.settings.budget, budgetOf) */
 const PLAN_START=(window.PE_EXAM&&PE_EXAM.defaults.start)||'2026-10-19';
@@ -509,6 +509,7 @@ async function sync(force){
   planHeal();   /* 새 기록(새로 설치)·3.3.0 초기화로 기본 일정이 된 기록은 저장소 일정을 따른다(한 번) */
   nextApply(todayStr());   /* 받아 오는 동안 기다린 시험 일정 바꾸기(복원한 기록의 지난 바꾸기도). 받은 세트로 캐시를 비운 뒤라 지난주 고정(weekSnap)이 새 자료로 센다 */
   planPush();   /* 관리자: 보낸 일정과 달라졌으면 예약 작업에 보냄(복원·되돌리기·기다리던 바꾸기 뒤 포함) */
+  stPush();   /* 회원 현황(3.4.0): 앱을 연 날·공부 요약(그날 처음과 3시간마다) */
   softRender();}
 function syncLine(){const s=S.sync||{};const n=Object.keys(SETS.sets).length;
   if(syncing)return`<div class="syncline"><span class="spin"></span>받아 오는 중…</div>`;
@@ -527,8 +528,8 @@ function paintSyncBits(){document.querySelectorAll('[data-syncline]').forEach(el
    아래 탭: 오늘 · 이번 주 · 복습 · 연습 · 더보기. 예전 주소 #study(암기)·#test(테스트)는 연습 탭으로 읽는다(주소는 바꾸지 않고 그 탭을 그린다) */
 const TABS=['today','week','review','practice','ana'],TAB_ALIAS={study:'practice',test:'practice'};   /* 3.3.0: 다섯째 탭은 분석, 더보기는 탭 첫 화면 오른쪽 위 단추(우편함 옆)로 여는 화면 */
 const PARENT={more:'today',set:'today',cal:'today',mock:'practice',kichul:'practice',dandap:'practice',stats:'week',archive:'review',wrong:'review',
-  match:'practice',subj:'more',setup:'settings',guide:'more',timer:'more',plan:'more',schedule:'more',coach:'more',settings:'more',backup:'more',about:'more',prompts:'more',imp:'more',admin:'more',inbox:'more',msg:'more'};
-const PAGES={more:vMore,setup:vSetup,set:vSet,sess:vSess,memo:vMemo,match:vMatch,subj:vSubj,cal:vCal,dandap:vDandap,kichul:vKichul,mock:vMock,guide:vGuide,admin:vAdmin,inbox:vInbox,msg:vMsg,plan:vPlan,schedule:vSchedule,coach:vCoach,timer:vTimer,prompts:vPrompts,imp:vImport,settings:vSettings,backup:vBackup,about:vAbout,archive:vArchive,wrong:vWrong,stats:vStats};
+  match:'practice',subj:'more',setup:'settings',guide:'more',timer:'more',plan:'more',schedule:'more',coach:'more',settings:'more',backup:'more',about:'more',prompts:'more',imp:'more',admin:'more',inbox:'more',msg:'more',members:'more'};
+const PAGES={more:vMore,setup:vSetup,set:vSet,sess:vSess,memo:vMemo,match:vMatch,subj:vSubj,cal:vCal,dandap:vDandap,kichul:vKichul,mock:vMock,guide:vGuide,admin:vAdmin,inbox:vInbox,msg:vMsg,members:vMembers,plan:vPlan,schedule:vSchedule,coach:vCoach,timer:vTimer,prompts:vPrompts,imp:vImport,settings:vSettings,backup:vBackup,about:vAbout,archive:vArchive,wrong:vWrong,stats:vStats};
 const TAB_VIEWS={today:vToday,week:vWeek,review:vReview,practice:vPractice,ana:vAna};
 const UP_LABEL={ana:'분석',sess:'카드',today:'오늘',week:'이번 주',review:'복습',practice:'연습',study:'연습',test:'연습',more:'더보기',set:'세트',kichul:'기출','kichul/u':'단원별',mock:'모의고사',cal:'달력',inbox:'문자함'};
 const SET_TABS=['cards','quiz','essay','tasks'];
@@ -3079,12 +3080,12 @@ function weeklyReport(W){const t=todayStr(),cs=deck();W=W||wkStart(t);const E=ad
 function vMore(){const s=S.sync||{};const rp=repoPlanState(),N=S.settings.nextTarget,l3=N?`${dlab(N.from)}부터 제${nextR(N)}회 일정이에요`:slipCheck(todayStr())?'시험 일정을 살펴볼 때예요':'';   /* 셋째 줄(회색): 바꾸기를 기다리는 일정, 미룰지 살펴볼 때 */
   const me=PE_IO.member();
   return topbar('더보기')+`<h1 class="ptitle">더보기</h1>${me?`<p class="lsub">아이디 ${esc(me.id)}</p>`:''}
-  ${me&&me.admin?sec('관리','',`<div class="group">${row({ic:'mail',t:'문자함',d:`<span data-ibxn>${ibxTxt()}</span>`,act:'ibx'})}${row({ic:'check',tone:'ok',t:'승인 관리',d:'승인 요청, 회원, 초대 코드',act:'go',data:{h:'admin'}})}</div>`):''}
+  ${me&&me.admin?sec('관리','',`<div class="group">${row({ic:'mail',t:'문자함',d:`<span data-ibxn>${ibxTxt()}</span>`,act:'ibx'})}${row({ic:'check',tone:'ok',t:'승인 관리',d:'승인 요청, 회원, 초대 코드',act:'go',data:{h:'admin'}})}${row({ic:'chart',t:'회원 현황',d:'방문한 날·공부 요약, 강퇴',act:'go',data:{h:'members'}})}</div>`):''}
   ${sec('시험 일정','',`<div class="group">${row({ic:'flag',tone:rp==='diff'?'red':'',t:'준비 시작일·목표 회차',d:`${esc(korDate(S.settings.start))} 시작 · ${PLAN.E}주<br><span class="nw">제${PLAN.target.r}회</span> · <span class="nw">${esc(korDate(PLAN.target.d))}(${DAYK[parse(PLAN.target.d).getDay()]}${esc(estTag(PLAN.target).replace(/^\((.+)\)$/,', $1'))})</span>${rp==='diff'?'<br><b style="color:var(--red)">예약 작업 일정과 달라요</b>':''}${l3?`<br><span class="nw">${esc(l3)}</span>`:''}`,act:'go',data:{h:'schedule'}})}${coachRow()}</div>`)}
   ${sec('공부 도구','',`<div class="group">${row({ic:'caldot',t:'학습 달력',d:'접속한 날과 끝낸 공부',act:'go',data:{h:'cal'}})}${row({ic:'cal',t:PLAN.E+'주 로드맵',d:'단계·주차별 목표와 학원 대체표',act:'go',data:{h:'plan'}})}${row({ic:'pen',t:'답안 작성 요령',d:'모범 답안으로 보는 답안지 쓰는 법',act:'go',data:{h:'guide'}})}${row({ic:'timer',t:'교시 타이머',d:'100분, 문제 경계마다 알림',act:'go',data:{h:'timer'}})}${row({ic:'chat',t:'Claude 프롬프트',d:'첨삭·카드 생성·주간 리포트 등 10개',act:'go',data:{h:'prompts'}})}</div>`)}
   ${sec('데이터','',`<div class="group">${row({ic:'sync',t:'지금 받아 오기',d:syncing?'받아 오는 중…':s.last&&!s.ok?'<span class="sfail">받아 오지 못했어요</span>':'',act:'sync'})}${row({ic:'imp',t:'카드·목차 가져오기',d:'Claude가 만든 JSON 붙여넣기',act:'go',data:{h:'imp'}})}${row({ic:'save',t:'백업·복원',d:(S.tk||{}).backup?'마지막 백업 '+md(S.tk.backup):'아직 백업한 적이 없어요',act:'go',data:{h:'backup'}})}</div>`)}
   ${sec('앱','',`<div class="group">${row({ic:'gear',t:'설정',d:'하루 공부 시간, 새 카드 수, 글자 크기, 테마',act:'go',data:{h:'settings'}})}${row({ic:'info',t:'콘텐츠 출처',d:'카드·기출·세트가 어디서 왔는지',act:'go',data:{h:'about'}})}${updRowHTML()}${me&&!me.admin?row({ic:'mail',t:'관리자와 문자',d:`<span data-mtn>${mtTxt()}</span>`,act:'go',data:{h:'msg'}}):''}</div>`)}
-  <p class="note">기록은 이 휴대폰에만 저장돼요. 1~2주에 한 번 백업해 두세요.</p><p class="note vfoot">기술사 6개월 v${APP_VER}</p>`;}
+  <p class="note">${me?'학습 기록은 이 휴대폰에만 저장돼요(앱을 연 날과 공부 요약만 관리자에게 보여요).':'기록은 이 휴대폰에만 저장돼요.'} 1~2주에 한 번 백업해 두세요.</p><p class="note vfoot">기술사 6개월 v${APP_VER}</p>`;}
 /* 학습 달력: 앱을 연 날(접속 시각)과 그날 끝낸 공부를 종류별 동그라미로 */
 const CAL_K=[['term','용어'],['essay','논술'],['quiz','퀴즈·테스트'],['mock','모의고사'],['todo','할 일']];
 const CAL_LOG={fill:['term','용어 빈칸 쓰기'],outline:['essay','논술 목차 떠올리기'],mcq:['quiz','4지선다'],recall:['quiz','용어 회상'],cloze:['quiz','수치 빈칸']};
@@ -3336,7 +3337,8 @@ function daysSheet(){const t=todayStr(),lo=addDays(t,1),hi=addDays(PLAN.target.d
   <div class="btns"><button class="btn sec" data-act="sheet-close">닫기</button></div>`;}
 function memberSettingsHTML(){const me=PE_IO.member();if(!me)return'';
   return sec('아이디','',`<div class="group">${row({ic:'flag',t:esc(me.id),d:me.admin?'이 휴대폰에 고정된 아이디, 관리자':'이 휴대폰에 고정된 아이디'})}</div>
-  <div class="btns"><button class="btn red" data-act="member-remove">아이디 지우기</button></div><p class="note">지우면 승인도 함께 없어지고 처음 화면으로 돌아가요. 학습 기록은 이 휴대폰에 그대로 남아요.</p>`);}
+  <p class="note">관리자는 회원 현황에서 이 아이디가 앱을 연 날과 공부 요약(이번 주 필수 %, 끝낸 세트 수, 연속 학습 일수, 하루 평균 공부 시간)을 봐요. 카드·오답·답안 같은 학습 기록은 보내지 않아요.</p>
+  <div class="btns"><button class="btn red" data-act="member-remove">아이디 지우기</button></div><p class="note">지우면 승인·방문 기록도 함께 없어지고 처음 화면으로 돌아가요. 학습 기록은 이 휴대폰에 그대로 남아요.</p>`);}
 function backupDone(){S.tk=S.tk||{};S.tk.backup=todayStr();save();if(R.page==='backup')render();}
 /* 백업 글: 그 백업의 날짜(S.tk.backup)를 넣고 만든다(그 백업으로 복원한 휴대폰도 "마지막 백업"이 그 날). 복사·저장에 실패하면 undo로 전 날짜로 되돌린다. 형식 {state, sets}는 그대로 */
 function backupJSON(){S.tk=S.tk||{};const b0=S.tk.backup;S.tk.backup=todayStr();return[JSON.stringify({state:S,sets:SETS}),()=>{if(b0)S.tk.backup=b0;else delete S.tk.backup;save();}];}
@@ -3529,14 +3531,14 @@ function vGuide(){const G=window.PE_GUIDE;if(!G)return topbar('답안 작성 요
 /* ════════ 17-3. 승인 관리(관리자, 앱 전용) ════════ */
 let ADM=null;
 /* ADM: 승인 관리·문자함이 함께 쓰는 목록 {members, codes, me, msgs}. msgs가 null이면 문자함을 못 읽음(Firebase 규칙을 새로 게시하기 전) */
-const admPage=()=>R.page==='admin'||R.page==='inbox';
+const admPage=()=>R.page==='admin'||R.page==='inbox'||R.page==='members';
 function admLoad(){ADM={loading:true};PE_IO.memberCall('list').then(v=>{ADM={members:v.members||[],codes:v.codes||[],me:v.me||'',msgs:Array.isArray(v.msgs)?v.msgs:null,replies:Array.isArray(v.replies)?v.replies:[]};
     if(ADM.msgs){IBX.n=ADM.msgs.filter(m=>!m.read).length;IBX.at=Date.now();}if(R.page==='inbox'&&R.a)ibxSeen(R.a);if(admPage())render();},
   e=>{ADM={err:String(e&&e.message||e)};if(admPage())render();});}
 function admRun(p,msg){p.then(()=>{if(msg)toast(msg);admLoad();if(admPage())render();},e=>toast('하지 못했어요: '+(e&&e.message||e)));}
 function vAdmin(){const me=PE_IO.member();if(!me||!me.admin)return topbar('승인 관리')+'<div class="empty" style="margin-top:20px"><b>관리자만 볼 수 있어요</b></div>';
   if(!ADM)admLoad();
-  const head=topbar('승인 관리')+`<h1 class="ptitle">승인 관리</h1><p class="lsub">승인한 휴대폰만 앱을 열 수 있어요. 아이디는 휴대폰마다 하나로 고정돼요.</p><div class="btns"><button class="btn sm sec" data-act="adm-reload">새로고침</button></div>`;
+  const head=topbar('승인 관리')+`<h1 class="ptitle">승인 관리</h1><p class="lsub">승인한 휴대폰만 앱을 열 수 있어요. 아이디는 휴대폰마다 하나로 고정돼요.</p><div class="btns"><button class="btn sm sec" data-act="adm-reload">새로고침</button><button class="btn sm ghost" data-act="go" data-h="members">회원 현황</button></div>`;
   if(ADM.loading)return head+'<div class="empty" style="margin-top:14px"><b>불러오는 중</b></div>';
   if(ADM.err)return head+`<div class="empty" style="margin-top:14px"><b>불러오지 못했어요</b>${esc(ADM.err)}</div>`;
   const day=x=>esc(String(x||'').slice(0,10));
@@ -3576,13 +3578,16 @@ function ibxPeople(){const by={},ts=x=>Date.parse(x)||0;(ADM.msgs||[]).forEach(m
     const mm=(ADM.members||[]).find(x=>x.uid===p.uid);p.st=mm?MEM_ST[mm.status]||mm.status:'아이디 지움';p.mem=mm||null;
     p.rp=(ADM.replies||[]).filter(r=>r.uid===p.uid).sort((a,b)=>ts(b.at)-ts(a.at));p.lastRp=p.rp[0]&&ts(p.rp[0].at)>ts(p.last.at)?p.rp[0]:null;p.lastAt=p.lastRp?p.lastRp.at:p.last.at;return p;})
     .sort((a,b)=>ts(b.lastAt)-ts(a.lastAt));}
+/* 문자를 보낸 적 없는 회원(회원 현황의 "문자", 3.4.0): 빈 목록으로 답장 칸만 */
+function ibxBare(uid){const mm=(ADM.members||[]).find(x=>x.uid===uid);if(!mm)return null;const ts=x=>Date.parse(x)||0;
+  return{uid,list:[],id:mm.id,unread:0,st:MEM_ST[mm.status]||mm.status,mem:mm,rp:(ADM.replies||[]).filter(r=>r.uid===uid).sort((a,b)=>ts(b.at)-ts(a.at))};}
 /* 한 사람의 문자를 연 때 읽음으로(화면에는 이번에 처음 본 문자에 "새 문자" 표시를 남긴다) */
 function ibxSeen(uid){if(!ADM||!ADM.msgs)return;const un=ADM.msgs.filter(m=>m.uid===uid&&!m.read);if(!un.length)return;
   un.forEach(m=>{m.read=true;m.fresh=true;});IBX.n=Math.max(0,IBX.n-un.length);paintIbx();
   PE_IO.memberCall('msg-read',{mids:un.map(m=>m.mid)}).catch(()=>{un.forEach(m=>{m.read=false;});IBX.n+=un.length;paintIbx();toast('읽음 표시를 하지 못했어요');});}
 function vInbox(){const me=PE_IO.member();if(!me||!me.admin)return topbar('문자함')+'<div class="empty" style="margin-top:20px"><b>관리자만 볼 수 있어요</b></div>';
   if(!ADM)admLoad();
-  const one=R.a?ADM.msgs&&ibxPeople().find(p=>p.uid===R.a):null;
+  const one=R.a?ADM.msgs&&(ibxPeople().find(p=>p.uid===R.a)||ibxBare(R.a)):null;
   if(ADM.loading||ADM.err||!ADM.msgs||!R.a||!one){
     const head=topbar('문자함')+`<h1 class="ptitle">문자함</h1><p class="lsub">${ADM.msgs?`안 읽은 문자 ${ADM.msgs.filter(m=>!m.read).length}개 · 보낸 사람 ${new Set(ADM.msgs.map(m=>m.uid)).size}명`:'승인 요청 문구와 앱 안에서 보낸 문자'}</p><div class="btns"><button class="btn sm sec" data-act="adm-reload">새로고침</button></div>`;
     if(ADM.loading)return head+'<div class="empty" style="margin-top:14px"><b>불러오는 중</b></div>';
@@ -3603,7 +3608,7 @@ function vInbox(){const me=PE_IO.member();if(!me||!me.admin)return topbar('문�
     ${box}
     <div class="msgs">${items.map(({m,r})=>m?`<article class="sheet msg${m.fresh?' fresh':''}"><div class="mh"><b>${esc(msgWhen(m.at))}</b>${m.fresh?'<span class="tag-new">새 문자</span>':''}</div><p class="mt">${esc(m.text)}</p><p class="mw">${esc(msgWhere(m))}</p></article>`
       :`<article class="sheet msg rp"><div class="mh"><b>${esc(msgWhen(r.at))}</b><span class="mwho">보낸 답장${r.dec?' · '+DEC_TXT[r.dec]:''}</span></div><p class="mt">${esc(r.text)}</p><p class="mw">${r.read?'읽음':'아직 안 읽음'}</p></article>`).join('')}</div>
-    <div class="btns"><button class="btn ghost dng" data-act="ibx-del" data-uid="${esc(one.uid)}" data-id="${esc(one.id)}">${esc(one.id)} 님 문자 모두 지우기</button></div>`;}
+    ${one.list.length?`<div class="btns"><button class="btn ghost dng" data-act="ibx-del" data-uid="${esc(one.uid)}" data-id="${esc(one.id)}">${esc(one.id)} 님 문자 모두 지우기</button></div>`:''}`;}
 /* 관리자 답장(3.1.3): 승인·거절과 함께 보낸 답장에 붙는 말 */
 const DEC_TXT={approved:'승인과 함께',rejected:'거절과 함께'};
 /* 회원: 관리자와 문자(내가 보낸 문자와 관리자 답장, 새것부터). 안 읽은 답장이 있으면 탭 첫 화면 오른쪽 위 단추와 수, 더보기 줄에 "새 답장 n개".
@@ -3627,6 +3632,89 @@ function vMsg(){const me=PE_IO.member();if(!me)return topbar('관리자와 문�
   ${!d?'<div class="empty" style="margin-top:14px"><b>주고받은 문자를 불러오는 중</b></div>':d.err?'<div class="empty" style="margin-top:14px"><b>주고받은 문자를 불러오지 못했어요</b>인터넷 연결을 확인해 주세요.</div>'
     :items.length?`<div class="msgs">${items.map(({m,r})=>m?`<article class="sheet msg me"><div class="mh"><b>${esc(msgWhen(m.at))}</b><span class="mwho">보낸 문자</span></div><p class="mt">${esc(m.text)}</p></article>`
       :`<article class="sheet msg rp${r.fresh?' fresh':''}"><div class="mh"><b>${esc(msgWhen(r.at))}</b><span class="mwho">관리자 답장${r.dec?' · '+DEC_TXT[r.dec]:''}</span>${r.fresh?'<span class="tag-new">새 답장</span>':''}</div><p class="mt">${esc(r.text)}</p></article>`).join('')}</div>`:''}`;}
+
+/* ════════ 17-5. 회원 현황(관리자)·방문 기록 보내기(회원), 앱 전용(3.4.0) ════════ */
+/* 회원 앱(관리자 포함, 승인된 휴대폰): 앱을 연 날(달력 접속 S.cal[날짜].in)과 공부 요약을 stats/{uid}에 보낸다. member.statPush가 서버에 있던 날과 합치므로
+   초기화·복원으로 이 휴대폰 달력이 줄어도 방문 기록은 남는다. 그날 처음과 3시간마다(앱을 열 때 받아 오기 끝·앱이 앞으로 올 때). 못 보내면(규칙 게시 전·인터넷 없음) 30분 뒤 다시.
+   요약: wk 이번 주 필수 %(점수 없는 주 -1) · lw 지난주 % · streak 연속 학습 · done·due 핵심을 끝낸 세트/온 세트(분석과 같은 셈) · pct 시험 전날까지 끝낼 어림 % · act7 최근 7일 하루 평균 공부 분
+   · wkn 주차 · tr·exam 목표 · ver 앱 버전. 카드·오답·답안 같은 학습 기록은 보내지 않는다 */
+const ST={busy:false,fail:0};
+const DAY_RE=/^\d{4}-\d\d-\d\d$/;
+function stNow(t){t=t||todayStr();const cal=S.cal||{},g=f=>{try{return f();}catch(e){return null;}};
+  const o={days:Object.keys(cal).filter(d=>DAY_RE.test(d)&&d<=t&&((cal[d]||{}).in||[]).length).sort().slice(-1000),ver:APP_VER,wkn:Math.max(-1,wkIdx(t)),tr:String(PLAN.target.r),exam:PLAN.target.d};
+  const b=g(()=>weekBoard(t));o.wk=b&&!b.chk&&b.pct!=null?b.pct:-1;
+  const lw=(S.wk||{})[addDays(wkStart(t),-7)];o.lw=lw&&lw.p!=null?lw.p:-1;
+  o.streak=g(streak)||0;o.act7=Math.round(g(()=>actAvg(7,t))||0);
+  const A=g(()=>anaCalc(t));if(A){o.done=A.done;o.due=A.arrived;o.pct=Math.round(Math.min(1,A.cover)*100);}
+  return o;}
+function stPush(force){const me=PE_IO.member&&PE_IO.member();if(!me||!me.id||ST.busy||syncing)return;const now=Date.now(),last=Number((S.tk||{}).stAt)||0;
+  if(!force&&(now-ST.fail<30*60000||fmt(new Date(last))===todayStr()&&now-last<3*3600000))return;
+  let o;try{o=stNow();}catch(e){return;}
+  ST.busy=true;PE_IO.memberCall('stat-push',o).then(n=>{ST.busy=false;if(n===false)return;S.tk=S.tk||{};S.tk.stAt=Date.now();save();},()=>{ST.busy=false;ST.fail=Date.now();});}
+
+/* 관리자 회원 현황(#members): 승인 관리의 회원 목록(ADM.members)과 stats를 합쳐 줄마다 마지막 방문 · 가입한 날부터 방문한 날 비율 · 최근 28일 띠 · 공부 요약.
+   정렬(방문 비율 낮은·높은 순, 최근 방문순, 오래 안 온 순, 가입 최신순, 이번 주 필수 낮은 순)과 상태 거르기(전체·승인·대기·거절)는 메모리(MBV).
+   줄을 왼쪽으로 밀거나(60px 또는 동작 칸 반 넘게) 누르면 동작 칸: 승인된 사람 문자·강퇴(거절로, 다시 승인할 수 있음)·삭제, 대기 승인·거절·삭제, 거절한 사람 승인·문자·삭제. 나(관리자) 줄은 동작 없음 */
+let STL=null;
+function stlLoad(){STL={loading:true};PE_IO.memberCall('stat-list').then(v=>{STL={list:Array.isArray(v)?v:[]};if(R.page==='members')render();},
+  e=>{const m=String(e&&e.message||e);STL={err:m,rules:/PERMISSION_DENIED|denied|permission/i.test(m)};if(R.page==='members')render();});}
+const MB_SORT=[['low','방문 비율 낮은 순'],['high','방문 비율 높은 순'],['recent','최근 방문순'],['away','오래 안 온 순'],['join','가입 최신순'],['wk','이번 주 필수 낮은 순']];
+const MB_ST=[['all','전체'],['approved','승인'],['pending','대기'],['rejected','거절']];
+const MBV={sort:'low',st:'all',open:null};
+/* 한 사람: 가입한 날(createdAt, 이 휴대폰 날짜로)부터 오늘까지 방문한 날 수·비율, 마지막 방문, 최근 7·28일 */
+function mbInfo(m,st,t){const c=new Date(m.createdAt||''),j=isNaN(c)?t:fmt(c),all=(st&&st.days)||[],days=all.filter(d=>d>=j&&d<=t),since=Math.max(1,diffDays(j,t)+1),last=all.length?all[all.length-1]:null;
+  return{m,st:st||null,j,since,vis:days.length,ratio:st?Math.min(1,days.length/since):null,last,away:last?Math.max(0,diffDays(last,t)):null,
+    in7:days.filter(d=>d>addDays(t,-7)).length,in28:days.filter(d=>d>addDays(t,-28)).length,set:new Set(all)};}
+function mbList(t){const by={};((STL&&STL.list)||[]).forEach(s=>{by[s.uid]=s;});return(ADM.members||[]).map(m=>mbInfo(m,by[m.uid],t));}
+function mbSort(L,k){const nl=(a,b,f)=>(a==null)-(b==null)||(a==null?0:f(a,b)),ts=x=>Date.parse(x)||0,id=(a,b)=>String(a.m.id).localeCompare(String(b.m.id));
+  const f={low:(a,b)=>nl(a.ratio,b.ratio,(x,y)=>x-y)||nl(a.away,b.away,(x,y)=>y-x),high:(a,b)=>nl(a.ratio,b.ratio,(x,y)=>y-x)||nl(a.away,b.away,(x,y)=>x-y),
+    recent:(a,b)=>nl(a.last,b.last,(x,y)=>y.localeCompare(x)),away:(a,b)=>nl(a.away,b.away,(x,y)=>y-x),join:(a,b)=>ts(b.m.createdAt)-ts(a.m.createdAt),
+    wk:(a,b)=>nl(a.st&&a.st.wk>=0?a.st.wk:null,b.st&&b.st.wk>=0?b.st.wk:null,(x,y)=>x-y)}[k]||(()=>0);
+  return L.slice().sort((a,b)=>f(a,b)||id(a,b));}
+const mbAway=x=>x.last==null?'아직 기록 없음':x.away===0?'오늘':x.away===1?'어제':x.away+'일 전';
+function mbStrip(x,t){let h='';for(let i=27;i>=0;i--){const d=addDays(t,-i);h+=`<i class="${x.set.has(d)?'on':d<x.j?'pre':''}"></i>`;}return`<span class="vstrip" aria-label="최근 28일 가운데 ${x.in28}일 방문">${h}</span>`;}
+function mbActs(x){const m=x.m,b=(act,label,cls)=>`<button class="mact ${cls}" data-act="${act}" data-uid="${esc(m.uid)}" data-id="${esc(m.id)}">${label}</button>`;
+  if(m.uid===ADM.me)return[];
+  return m.status==='approved'?[b('mb-msg','문자','blue'),b('mb-kick','강퇴','amber'),b('mb-del','삭제','red')]
+    :m.status==='pending'?[b('mb-ok','승인','ok'),b('mb-no','거절','amber'),b('mb-del','삭제','red')]:[b('mb-ok','승인','ok'),b('mb-msg','문자','blue'),b('mb-del','삭제','red')];}
+function mbRow(x,t){const m=x.m,s=x.st,acts=mbActs(x),pc=x.ratio==null?'':Math.round(x.ratio*100)+'%',lo=x.ratio!=null&&x.ratio<.5,warn=x.away!=null&&x.away>=7;
+  const sum=s?[s.wk!=null&&s.wk>=0?`이번 주 필수 ${s.wk}%`:'',s.lw!=null&&s.lw>=0?`지난주 ${s.lw}%`:'',s.due!=null?`세트 ${s.done||0}/${s.due}`:'',s.streak?`연속 ${s.streak}일`:'',s.act7?`하루 ${mfmt(s.act7)}`:'',s.pct!=null?`예상 ${s.pct}%`:''].filter(Boolean):[];
+  const front=`<div class="mfront row noic" role="button" tabindex="0" data-act="mb-tap" data-uid="${esc(m.uid)}"><span class="ic av${x.away===0?' on':''}" aria-hidden="true">${esc(Array.from(m.id||'?')[0])}</span>
+    <span class="tx"><span class="tt">${esc(m.id)}${m.uid===ADM.me?' (나)':''} <span class="mst">${esc(MEM_ST[m.status]||m.status)}</span></span>
+    <span class="ds"><span class="nw">마지막 방문 <b class="${warn?'mwarn':''}">${esc(mbAway(x))}</b></span>${s?` · <span class="nw">방문 ${x.vis}일 / 가입 ${x.since}일</span>`:` · <span class="nw">가입 ${esc(md(x.j))}</span>`}</span>
+    ${s?mbStrip(x,t)+`<span class="ds"><span class="nw">최근 7일 ${x.in7}일</span> · <span class="nw">28일 ${x.in28}일</span>${s.ver?` · <span class="nw">앱 ${esc(s.ver)}</span>`:''}</span>`:`<span class="ds">${m.status==='approved'?'앱 3.4.0을 열면 방문 기록이 와요':'승인 전이라 방문 기록이 없어요'}</span>`}
+    ${sum.length?`<span class="ds msum">${sum.map(z=>`<span class="nw">${esc(z)}</span>`).join(' · ')}</span>`:''}</span>${pc?`<span class="mpct${lo?' lo':''}">${pc}<small>방문</small></span>`:''}</div>`;
+  return`<div class="mrow${MBV.open===m.uid&&acts.length?' open':''}" data-uid="${esc(m.uid)}" style="--aw:${acts.length*72}px">${acts.length?`<div class="macts">${acts.join('')}</div>`:''}${front}</div>`;}
+function vMembers(){const me=PE_IO.member();if(!me||!me.admin)return topbar('회원 현황')+'<div class="empty" style="margin-top:20px"><b>관리자만 볼 수 있어요</b></div>';
+  if(!ADM)admLoad();if(!STL)stlLoad();
+  const head=topbar('회원 현황')+`<h1 class="ptitle">회원 현황</h1><p class="lsub">가입한 날부터 앱을 연 날, 최근 28일, 공부 요약을 봐요.</p><div class="btns"><button class="btn sm sec" data-act="mb-reload">새로고침</button><button class="btn sm ghost" data-act="go" data-h="admin">승인 관리</button></div>`;
+  if(ADM.loading||STL.loading)return head+'<div class="empty" style="margin-top:14px"><b>불러오는 중</b></div>';
+  if(ADM.err)return head+`<div class="empty" style="margin-top:14px"><b>불러오지 못했어요</b>${esc(ADM.err)}</div>`;
+  const t=todayStr(),L=mbList(t),n=k=>k==='all'?L.length:L.filter(x=>x.m.status===k).length,ok=L.filter(x=>x.m.status==='approved'&&x.st);
+  const rules=STL.err?`<div class="empty" style="margin-top:14px"><b>${STL.rules?'Firebase 규칙을 새로 게시해야 방문 기록이 보여요':'방문 기록을 불러오지 못했어요'}</b>${STL.rules?'Firebase 콘솔 → Firestore Database → 규칙에 새 규칙(firebase/firestore.rules)을 붙여 넣고 게시해 주세요. 게시한 뒤 회원이 앱을 열면 기록이 와요.':esc(STL.err)}</div>`:'';
+  const top=`<div class="mtop">${[[L.length,'회원'],[ok.filter(x=>x.away===0).length,'오늘 방문'],[ok.filter(x=>x.in7>0).length,'7일 안 방문'],[ok.filter(x=>x.away>=7).length,'오래 안 옴']].map(([v,l],i)=>`<div class="mt1${i===3&&v?' warn':''}"><b class="num">${v}</b><span>${l}</span></div>`).join('')}</div>`;
+  const F=L.filter(x=>MBV.st==='all'||x.m.status===MBV.st),rows=mbSort(F,MBV.sort);
+  return head+rules+top
+    +`<div class="seg mbst" role="tablist">${MB_ST.map(([k,l])=>`<button class="${MBV.st===k?'on':''}" data-act="mb-st" data-k="${k}">${l} ${n(k)}</button>`).join('')}</div>
+    <label class="f" for="mbSort">정렬</label><select class="select" id="mbSort">${MB_SORT.map(([k,l])=>`<option value="${k}"${MBV.sort===k?' selected':''}>${l}</option>`).join('')}</select>
+    ${rows.length?`<div class="group mlist">${rows.map(x=>mbRow(x,t)).join('')}</div>`:'<div class="empty" style="margin-top:12px">이 상태의 회원이 없어요</div>'}
+    <p class="note">줄을 왼쪽으로 밀거나 누르면 문자·강퇴·삭제를 할 수 있어요. 강퇴하면 그 휴대폰은 "거절됨" 화면이 되고, 다시 승인할 수 있어요. 삭제하면 아이디와 방문 기록이 지워지고 그 휴대폰은 처음 화면으로 돌아가요.</p>
+    <p class="note">오래 안 옴 = 7일 넘게 앱을 열지 않은 승인 회원. 방문 비율 = 가입한 날부터 오늘까지 앱을 연 날 ÷ 그동안의 날 수. 방문 기록은 회원이 앱 3.4.0을 처음 열 때 그 휴대폰 학습 달력의 지난 접속까지 함께 와요.</p>`;}
+function mbRun(p,msg){p.then(()=>{if(msg)toast(msg);MBV.open=null;admLoad();stlLoad();render();},e=>toast('하지 못했어요: '+(e&&e.message||e)));}
+/* 줄 옆으로 밀기: 가로로 8px 넘게 먼저 움직이면 그 줄을 끌고(세로면 스크롤), 60px(동작 칸이 좁으면 그 반) 넘게 밀면 열고, 열린 줄은 오른쪽으로 40px 넘게 밀면 닫는다. 열린 줄 하나만.
+   열린 줄 위에서는 왼쪽 가장자리 밀기(뒤로)를 하지 않는다(그 줄을 닫는 몸짓) */
+let MSW=null,mbSw=0;
+const mbAw=f=>parseFloat(getComputedStyle(f.parentElement).getPropertyValue('--aw'))||0;
+function mbOpen(uid){MBV.open=uid;document.querySelectorAll('.mrow').forEach(r=>r.classList.toggle('open',r.dataset.uid===uid&&!!r.querySelector('.macts')));}
+document.addEventListener('touchstart',e=>{const f=e.target.closest&&e.target.closest('.mrow .mfront');if(!f||e.touches.length!==1||!f.parentElement.querySelector('.macts')){MSW=null;return;}
+  const t=e.touches[0];MSW={f,x:t.clientX,y:t.clientY,base:f.parentElement.classList.contains('open')?-mbAw(f):0,dir:'',cur:0};},{passive:true});
+document.addEventListener('touchmove',e=>{if(!MSW)return;const t=e.touches[0],dx=t.clientX-MSW.x,dy=t.clientY-MSW.y;
+  if(!MSW.dir){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;MSW.dir=Math.abs(dx)>Math.abs(dy)?'h':'v';if(MSW.dir==='h'){MSW.f.style.transition='none';const u=MSW.f.parentElement.dataset.uid;if(MBV.open&&MBV.open!==u)mbOpen(null);}}
+  if(MSW.dir!=='h')return;e.preventDefault();const w=mbAw(MSW.f);MSW.cur=Math.min(0,Math.max(-w-24,MSW.base+dx));MSW.f.style.transform=`translateX(${MSW.cur}px)`;},{passive:false});
+document.addEventListener('touchend',()=>{const s=MSW;MSW=null;if(!s||s.dir!=='h')return;mbSw=Date.now();s.f.style.transition='';s.f.style.transform='';
+  const keep=s.base<0?s.cur<s.base+40:s.cur<-Math.min(60,mbAw(s.f)/2);mbOpen(keep?s.f.parentElement.dataset.uid:null);},{passive:true});
+document.addEventListener('touchcancel',()=>{if(MSW){MSW.f.style.transition='';MSW.f.style.transform='';}MSW=null;});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='mbSort'){MBV.sort=e.target.value;MBV.open=null;render();}});
 
 /* ════════ 18. 타이머 ════════ */
 /* ctx: 그 자리에서 시작한 타이머 {kind 'mock'|'essay'|'dd', D 날짜, pk 교시, label 이름, short 짧은 이름}(모의고사 화면·세트 ④ 논술·숙제 단답 카드 안 타이머).
@@ -3778,7 +3866,7 @@ function promptWith(id,from,to){const p=PE_PROMPTS.find(x=>x.id===id);return p?f
 /* ════════ 22. 이벤트 ════════ */
 /* 꾹 누르기(0.45초): 형광펜 낱말은 그 카드, 다른 낱말은 카드 → 앱 사전 → 바깥 사전 찾기. 데스크톱은 오른쪽 클릭.
    손을 움직이면(스크롤) 취소하고, 누른 뒤 손을 뗄 때 생기는 클릭은 버린다(카드 뒤집기·답 고르기·창 닫기 방지). 입력 칸·버튼·탭은 빼고 */
-const GL_SKIP='input,textarea,select,.btn,nav,.topbar,.seg,label.check,#memoBox.editing,.mg';
+const GL_SKIP='input,textarea,select,.btn,nav,.topbar,.seg,label.check,#memoBox.editing,.mg,.mlist';
 let glT=null,glXY=null,glEl=null,glFired=0;
 function glAt(target,x,y){if(!target||!target.closest||target.closest(GL_SKIP)||!target.closest('#view,#modal-wrap'))return false;
   const g=target.closest('.gl');if(g){const c=card(g.dataset.gl);if(c){openModal(cardModal(c));return true;}}
@@ -3802,7 +3890,7 @@ document.addEventListener('touchend',e=>{const t=e.changedTouches&&e.changedTouc
 let edXY=null;
 const hScroll=el=>{for(;el&&el.nodeType===1&&el!==document.body;el=el.parentElement)if(el.scrollWidth>el.clientWidth+1&&/auto|scroll/.test(getComputedStyle(el).overflowX))return true;return false;};
 document.addEventListener('touchstart',e=>{const t=e.touches&&e.touches[0],tg=e.target;
-  edXY=t&&e.touches.length===1&&t.clientX<=20&&!tpDrag&&!$('#memoBox.editing')&&!kbEl(document.activeElement)&&!hScroll(tg)?[t.clientX,t.clientY,Date.now()]:null;},{passive:true});
+  edXY=t&&e.touches.length===1&&t.clientX<=20&&!tpDrag&&!$('#memoBox.editing')&&!kbEl(document.activeElement)&&!hScroll(tg)&&!(tg.closest&&tg.closest('.mrow.open'))?[t.clientX,t.clientY,Date.now()]:null;},{passive:true});
 document.addEventListener('touchend',e=>{const t=e.changedTouches&&e.changedTouches[0],s=edXY;edXY=null;if(!s||!t||glFired||tpDrag)return;
   const dx=t.clientX-s[0],dy=t.clientY-s[1];if(dx<70||Math.abs(dy)>=60||Date.now()-s[2]>700)return;
   if($('#modal-wrap').innerHTML)return dismissModal();if(R.page)goUp();},{passive:true});
@@ -3970,6 +4058,15 @@ document.addEventListener('click',e=>{
     return PE_IO.memberCall('msg-send',{text:t}).then(()=>{SV.msgDraft='';toast('관리자에게 보냈어요');MT.at=0;if(R.page==='msg'){render();mtPoll(true);}},err=>{b.disabled=false;toast('보내지 못했어요: '+(err&&err.message||err));});}
   case'adm-set':return admRun(PE_IO.memberCall('set',{uid:D.uid,status:D.s}),D.s==='approved'?D.id+' 님을 승인했어요':D.id+' 님의 승인을 막았어요');
   case'adm-del':return PE_IO.ask(`${D.id} 아이디를 지울까요? 그 휴대폰은 처음 화면으로 돌아가요.`,()=>admRun(PE_IO.memberCall('del',{uid:D.uid,id:D.id}),'지웠어요'));
+  /* 회원 현황(3.4.0) */
+  case'mb-reload':ADM=null;STL=null;MBV.open=null;return render();
+  case'mb-st':MBV.st=D.k;MBV.open=null;return render();
+  case'mb-tap':if(Date.now()-mbSw<500)return;return mbOpen(MBV.open===D.uid?null:D.uid);
+  case'mb-msg':MBV.open=null;return nav('inbox/'+D.uid);
+  case'mb-ok':return mbRun(PE_IO.memberCall('set',{uid:D.uid,status:'approved'}),D.id+' 님을 승인했어요');
+  case'mb-no':return mbRun(PE_IO.memberCall('set',{uid:D.uid,status:'rejected'}),D.id+' 님을 거절했어요');
+  case'mb-kick':return PE_IO.ask(`${D.id} 님을 강퇴할까요? 그 휴대폰은 앱을 열 수 없고 "거절됨" 화면이 돼요. 나중에 다시 승인할 수 있어요.`,()=>mbRun(PE_IO.memberCall('set',{uid:D.uid,status:'rejected'}),D.id+' 님을 강퇴했어요'));
+  case'mb-del':return PE_IO.ask(`${D.id} 아이디를 지울까요? 방문 기록도 함께 지워지고, 그 휴대폰은 처음 화면으로 돌아가요. 되돌릴 수 없어요.`,()=>mbRun(PE_IO.memberCall('del',{uid:D.uid,id:D.id}),D.id+' 아이디를 지웠어요'));
   case'code-add':return admRun(PE_IO.memberCall('code-add').then(code=>{copy(code,'초대 코드 '+code+'를 만들고 복사했어요');}),'');
   case'code-del':return admRun(PE_IO.memberCall('code-del',{code:D.code}),'초대 코드를 지웠어요');
   case'code-copy':return copy(D.code,'초대 코드를 복사했어요');
@@ -4135,7 +4232,7 @@ document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!t.
   const all=Array.from(document.querySelectorAll('.fill-in'));const k=all.indexOf(t);if(k<all.length-1)all[k+1].focus();else fillCheck(false);});
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)goTab(b.dataset.tab);});
 let calHid=0;
-document.addEventListener('visibilitychange',()=>{if(document.hidden){memoPause();calHid=Date.now();}if(!document.hidden){if(Date.now()-calHid>10*60000)calOpen();sync(false);IBX.at=0;MT.at=0;nextApply(todayStr());planPush();if(!R.page)render();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){memoPause();calHid=Date.now();}if(!document.hidden){if(Date.now()-calHid>10*60000)calOpen();sync(false);IBX.at=0;MT.at=0;nextApply(todayStr());planPush();stPush();if(!R.page)render();}});
 /* 관리자에게 보낼 말은 다시 그려도 남게 */
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='msgText')SV.msgDraft=e.target.value;if(e.target&&e.target.id==='rpText')SV['rp:'+e.target.dataset.uid]=e.target.value;});
 window.addEventListener('online',()=>sync(true));
@@ -4147,7 +4244,7 @@ PE_IO.init({toast});recalcPlan();applyLook();setPreset('essay');R=parseHash();
 if(!location.hash)history.replaceState(null,'','#today');
 termsFix();newRec();calOpen();sync(true);route();v3Once();verOnce();   /* 받아 오기를 먼저 시작해 첫 화면이 오래된 자료로 오늘 몫을 고정하지 않게(받아 온 뒤 고정) */
 const fresh2=f=>(...a)=>{PLN++;return f(...a);};
-window.__pe={wkFrom,newRec,planHeal,seqOn,seqHeads,seqDay,seqLag,seqAhead,seqExp,seqSets,coreDay,anaCalc,anaTips,card,gqMain,FIG,figList,figAdd,figShrink,startFillOne,fillOneMore,mgPool,mySetCards,mySetDays,mgSrc,subjOn,setRule,termsSplit,termsWant,termsRepo,termsState,termsReq,termsAt,termsFix,setVis,setHid,setCore,planDocNow,planPush,hwAhead,subjCaps,subjDefault,subjFit,subjOf,subjKey,subjSum,MG:()=>MG,mgPick,mgText,mgCut,mgCount,mgStart,mgTap,mgStop,mgRec,mgDur,coachCalc,evSpeed,evLog,actAvg,actTick,qAvg,coachWeek,nearRounds,buildMapShort,p12End,p3Week,studySince:v=>{if(v)STUDY_SINCE=v;PLN++;return STUDY_SINCE;},mockQs,knowAuto,qSteps,paceF,paceSamples,mockMode,mockMin,mockTot,estStudy,mockShape,cardLv,essayLv,qKey,planDoneMin,mockRowsSync,S:()=>S,rParts,gqList,gqBuild,gqNumAlt,gqRec,gqStat,jo,KR_HOLI,SETS:()=>SETS,PLAN:()=>PLAN,SES:()=>SES,computePlan,roundList,sync,deck,essays,kq,clozeTokens,fillCands,fillBlanks,fillJudge,glNames,glIdx,glHTML,glStem,glForms,glLookup,glOpen,MEMO:()=>MEMO,memoTick,memoTapes,memoOff,hwItems,ddRows,ddNoun,ddWrap,render,invalidate,startSession,
+window.__pe={APP_VER,stNow,stPush,mbInfo,mbSort,wkFrom,newRec,planHeal,seqOn,seqHeads,seqDay,seqLag,seqAhead,seqExp,seqSets,coreDay,anaCalc,anaTips,card,gqMain,FIG,figList,figAdd,figShrink,startFillOne,fillOneMore,mgPool,mySetCards,mySetDays,mgSrc,subjOn,setRule,termsSplit,termsWant,termsRepo,termsState,termsReq,termsAt,termsFix,setVis,setHid,setCore,planDocNow,planPush,hwAhead,subjCaps,subjDefault,subjFit,subjOf,subjKey,subjSum,MG:()=>MG,mgPick,mgText,mgCut,mgCount,mgStart,mgTap,mgStop,mgRec,mgDur,coachCalc,evSpeed,evLog,actAvg,actTick,qAvg,coachWeek,nearRounds,buildMapShort,p12End,p3Week,studySince:v=>{if(v)STUDY_SINCE=v;PLN++;return STUDY_SINCE;},mockQs,knowAuto,qSteps,paceF,paceSamples,mockMode,mockMin,mockTot,estStudy,mockShape,cardLv,essayLv,qKey,planDoneMin,mockRowsSync,S:()=>S,rParts,gqList,gqBuild,gqNumAlt,gqRec,gqStat,jo,KR_HOLI,SETS:()=>SETS,PLAN:()=>PLAN,SES:()=>SES,computePlan,roundList,sync,deck,essays,kq,clozeTokens,fillCands,fillBlanks,fillJudge,glNames,glIdx,glHTML,glStem,glForms,glLookup,glOpen,MEMO:()=>MEMO,memoTick,memoTapes,memoOff,hwItems,ddRows,ddNoun,ddWrap,render,invalidate,startSession,
   enough,setReviewItems,startDueAll,startWrong,budgetOf,dayKind,TM:()=>TM,go:h=>{nav(h);v3Again();},goUp,goTab,R:()=>R,navBadgeN,tabWords,
   /* 오늘 몫·이번 주(검사용: 부를 때마다 새로 센다) */
   taskList:fresh2(taskList),dayPlan:fresh2(dayPlan),planToday:fresh2(planToday),weekBoard:fresh2(weekBoard),weekSnap:fresh2(weekSnap),reqParts:fresh2(reqParts),cardsOut:fresh2(cardsOut),hwParts:fresh2(hwParts),

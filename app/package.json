@@ -1,6 +1,6 @@
 {
   "name": "gisulsa-app",
-  "version": "3.3.3",
+  "version": "3.4.0",
   "private": true,
   "main": "index.js",
   "scripts": {

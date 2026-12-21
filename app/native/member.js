@@ -19,6 +19,25 @@ const FIG_TYPES = ['image/jpeg', 'image/png'];
 const FIG_MAX = 900000;
 const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const b64Bytes = b => Math.floor(b.length * 3 / 4) - (b.endsWith('==') ? 2 : b.endsWith('=') ? 1 : 0);
+// 회원 현황(3.4.0): stats/{uid}. 규칙(firebase/firestore.rules)과 같은 칸·범위만 보낸다
+const DAYS_MAX = 1000;
+const STAT_INT = { wk: [-1, 100], lw: [-1, 100], streak: [0, 5000], done: [0, 5000], due: [0, 5000], act7: [0, 1440], pct: [0, 100], wkn: [-1, 200] };
+const VER_RE = /^\d{1,2}\.\d{1,2}\.\d{1,2}$/;
+const dayList = x => (Array.isArray(x) ? x : String(x || '').split(' ')).map(String).filter(d => DATE_RE.test(d));
+// 보낼 요약: 범위 밖·모르는 칸은 뺀다(규칙이 막기 전에). days는 따로 합친다
+function statDoc(a) {
+  a = a && typeof a === 'object' ? a : {};
+  const o = {};
+  for (const [k, [lo, hi]] of Object.entries(STAT_INT)) {
+    if (a[k] == null || a[k] === '') continue;
+    const n = Math.round(Number(a[k]));
+    if (Number.isFinite(n)) o[k] = Math.max(lo, Math.min(hi, n));
+  }
+  if (/^\d{3}$/.test(String(a.tr || ''))) o.tr = String(a.tr);
+  if (DATE_RE.test(String(a.exam || ''))) o.exam = String(a.exam);
+  if (VER_RE.test(String(a.ver || ''))) o.ver = String(a.ver);
+  return o;
+}
 function planDoc(a) {
   a = a && typeof a === 'object' ? a : {};
   const s = k => String(a[k] == null ? '' : a[k]);
@@ -179,6 +198,7 @@ function createMember({ apiKey, projectId, fetch, store, now = () => Date.now(),
     for (const coll of ['msgs', 'replies']) {   // 보낸 문자·받은 답장
       try { const names = (await mine(coll, s.uid)).map(d => d.name); for (let i = 0; i < names.length; i += 400) await req('POST', `${FS}:commit`, { writes: names.slice(i, i + 400).map(n => ({ delete: n })) }); } catch (e) { /* 건너뜀 */ }
     }
+    try { await req('POST', `${FS}:commit`, { writes: [{ delete: docName(`stats/${s.uid}`) }] }); } catch (e) { /* 회원 현황 규칙(3.4.0)을 게시하기 전 */ }
     const m = await getDoc(`members/${enc(s.uid)}`);
     const writes = [{ delete: docName(`members/${s.uid}`) }];
     if (m && ID_RE.test(m.id)) writes.push({ delete: docName(`ids/${m.id}`) });
@@ -220,6 +240,7 @@ function createMember({ apiKey, projectId, fetch, store, now = () => Date.now(),
     const writes = [{ delete: docName(`members/${uid}`) }];
     if (ID_RE.test(cleanId(id))) writes.push({ delete: docName(`ids/${cleanId(id)}`) });
     await req('POST', `${FS}:commit`, { writes });
+    try { await req('POST', `${FS}:commit`, { writes: [{ delete: docName(`stats/${uid}`) }] }); } catch (e) { /* 회원 현황 규칙(3.4.0)을 게시하기 전 */ }
     return true;
   }
   async function codes() {
@@ -363,8 +384,26 @@ function createMember({ apiKey, projectId, fetch, store, now = () => Date.now(),
     return true;
   }
 
+  // 회원 현황(3.4.0). 회원 앱: 앱을 연 날(days)과 공부 요약을 stats/{uid}에 쓴다. 이 휴대폰 기록이 초기화·복원으로 줄어도
+  // 방문 기록이 남게 서버에 있던 날짜와 합친다(1000일까지, 오래된 것부터 버림). 승인된 회원만(규칙도 같다). 돌려주는 값: 보낸 날짜 수 · 승인 전이면 false
+  async function statPush(a) {
+    a = a && typeof a === 'object' ? a : {};
+    const s = await auth();
+    const m = await getDoc(`members/${enc(s.uid)}`);
+    if (!m || m.status !== 'approved' || !ID_RE.test(m.id)) return false;
+    const old = await getDoc(`stats/${enc(s.uid)}`);
+    const days = [...new Set(dayList(old && old.days).concat(dayList(a.days)))].sort().slice(-DAYS_MAX);
+    const fields = toFields(Object.assign({ id: m.id, days: days.join(' ') }, statDoc(a)));
+    await req('POST', `${FS}:commit`, { writes: [{ update: { name: docName(`stats/${s.uid}`), fields }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }] });
+    return days.length;
+  }
+  // 관리자: 모든 회원 현황(days는 날짜 배열로)
+  async function statList() {
+    return (await all('stats')).filter(x => UID_RE.test(x._id)).map(x => Object.assign({ uid: x._id, id: x.id || '', days: dayList(x.days), at: x.at || '' }, statDoc(x)));
+  }
+
   return { configured, auth, check, cached, register, remove, sendMsg, list, setStatus, removeMember, codes, addCode, delCode, msgs, unread, markRead, delMsgs,
-    replies, reply, thread, readReplies, delReplies, setPlan, getPlan, figList, figGet, figSet, figDel, uid: () => session && session.uid };
+    replies, reply, thread, readReplies, delReplies, setPlan, getPlan, figList, figGet, figSet, figDel, statPush, statList, uid: () => session && session.uid };
 }
 
-module.exports = { createMember, MemberError, cleanId, planDoc, ID_RE, MSG_FROM, MSG_MAX, DECS, CID_RE, FIG_TYPES, FIG_MAX };
+module.exports = { createMember, MemberError, cleanId, planDoc, statDoc, ID_RE, MSG_FROM, MSG_MAX, DECS, CID_RE, FIG_TYPES, FIG_MAX, DAYS_MAX };

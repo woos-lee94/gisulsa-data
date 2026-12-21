@@ -2,7 +2,8 @@
 // expo 모듈은 deps로 받으므로 같은 코드가 앱(App.js)과 Node 검사(tests/native.test.js)에서 돈다.
 const STORE_KEYS = ['pe_state_v1', 'pe_sets_v1', 'pe_state_prev'];   // pe_state_prev: 시작일을 다시 정하며 지운 기록(7일 동안 되돌리기, 3.1.3)
 const MEMBER_OPS = ['list', 'set', 'del', 'code-add', 'code-del', 'remove', 'unread', 'msg-read', 'msg-del', 'msg-send', 'reply', 'thread', 'reply-read', 'plan',
-  'fig-list', 'fig-get', 'fig-set', 'fig-del'];   // plan: 관리자 앱의 시험 일정을 예약 작업에 보냄(3.2.1) · fig-*: 단답 답안지 그림(3.2.7, 넣기·바꾸기·지우기는 관리자)
+  'fig-list', 'fig-get', 'fig-set', 'fig-del', 'stat-push', 'stat-list'];   // plan: 관리자 앱의 시험 일정을 예약 작업에 보냄(3.2.1) · fig-*: 단답 답안지 그림(3.2.7, 넣기·바꾸기·지우기는 관리자)
+// stat-push: 회원 앱이 앱을 연 날·공부 요약을 보냄 · stat-list: 관리자 회원 현황(3.4.0)
 const NOTIF_DEFAULT = { wd: { on: false, time: '07:00' }, su: { on: false, time: '20:00' } };
 const UPDATE_OPS = ['check', 'apply', 'store'];   // 앱 업데이트(3.2.0): 지금 확인 · 최신 버전 받기(받아서 다시 열기) · App Store 열기
 
@@ -51,7 +52,7 @@ function safeFileName(name) {
 //       pickImage() → Promise<{name, type, b64}|null>(단답 답안지 그림 고르기, 3.2.7),
 //       keepAwake(on), fetchText(url) → Promise<{ok, status, text}>, setNotif(cfg) → Promise<cfg>, look(dark),
 //       member(op, args) → 관리자 화면·문자함·아이디 지우기·관리자에게 문자(list, set, del, code-add, code-del, remove, unread, msg-read, msg-del, msg-send)
-//       ·관리자 답장(reply: 승인·거절과 함께)·회원의 주고받은 문자(thread)·답장 읽음(reply-read)
+//       ·관리자 답장(reply: 승인·거절과 함께)·회원의 주고받은 문자(thread)·답장 읽음(reply-read)·회원 현황(stat-push·stat-list, 3.4.0)
 //       update(op) → 앱 업데이트(check: {found, v} · apply: 받아서 다시 열기, 최신이면 {s:'none'} · store: App Store 앱 페이지 열기)
 function createHost(deps) {
   const reply = (id, ok, v, err) => deps.inject(`window.PE_IO&&PE_IO._reply(${jsLiteral({ id, ok, v, err })});true;`);

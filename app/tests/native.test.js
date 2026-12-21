@@ -32,7 +32,9 @@ const MSGS = () => [
 let msgs = MSGS();
 let replies = [];   // 관리자 답장(3.1.3)
 let thread = { msgs: [], replies: [] };   // 회원 휴대폰이 받아 오는 주고받은 말
-const memOps = () => dev.member.filter(x => x[0] !== 'thread');   // 회원 탭 첫 화면은 5분에 한 번 답장을 받아 온다
+const memOps = () => dev.member.filter(x => x[0] !== 'thread' && x[0] !== 'stat-push');   // 회원 탭 첫 화면은 5분에 한 번 답장을 받아 온다 · 회원 현황 보내기(3.4.0)
+let stats = [];   // 회원 현황(3.4.0): stat-list가 돌려줄 방문 기록
+const dstr = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 
 function open(opt = {}) {
   const errors = [], webFetch = [], lsUse = [];
@@ -71,6 +73,8 @@ function open(opt = {}) {
       if (op === 'msg-send') { if (dev.sendFail) throw new Error(dev.sendFail); return 'NEWID'; }
       if (op === 'code-add') return 'ABCD23';
       if (op === 'plan') { if (dev.planFail) throw new Error(dev.planFail); return true; }   // 시험 일정 → config/plan(3.2.1)
+      if (op === 'stat-push') { if (dev.statPushFail) throw new Error(dev.statPushFail); return (a.days || []).length; }   // 회원 현황(3.4.0)
+      if (op === 'stat-list') { if (dev.statFail) throw new Error(dev.statFail); return JSON.parse(JSON.stringify(stats)); }
       return true;
     },
   };
@@ -233,7 +237,7 @@ function open(opt = {}) {
   await B.go('#more');
   const appVer = require('../app.json').expo.version;
   ok(B.txt().includes('기술사 6개월 v' + appVer), '더보기 버전 = app.json 버전 ' + appVer);
-  ok(appVer === '3.3.3' && require('../package.json').version === appVer && require('../package-lock.json').version === appVer && require('../package-lock.json').packages[''].version === appVer, `버전 ${appVer}: app.json = package.json = package-lock(앱 줄)`);
+  ok(appVer === '3.4.0' && require('../package.json').version === appVer && require('../package-lock.json').version === appVer && require('../package-lock.json').packages[''].version === appVer, `버전 ${appVer}: app.json = package.json = package-lock(앱 줄)`);
   ok(B.errors.length === 0, '다시 연 화면 콘솔 오류 없음 ' + B.errors.slice(0, 3).join(' | '));
 
   // 예전(2.x) 기록이 든 휴대폰에서 3.0.0을 처음 열면 "바뀐 점" 창 한 번(기록은 그대로), 표시는 네이티브 저장소에 남아 다시 열면 없음
@@ -360,12 +364,87 @@ function open(opt = {}) {
   ok(/문자함을 열지 못했어요/.test(I.txt()) && /규칙/.test(I.txt()), '문자 규칙을 아직 게시하지 않았으면 안내');
   ok(I.errors.length === 0, '문자함 콘솔 오류 없음 ' + I.errors.slice(0, 3).join(' | '));
 
+  // 4b) 회원 현황(3.4.0): 관리자 → 회원 목록 + 방문 기록, 정렬·거르기, 줄 동작(문자·강퇴·승인·거절·삭제), 규칙 게시 전 안내
+  msgs = MSGS(); replies = []; dev.member.length = 0;
+  MEMBERS.push({ uid: 'U4', id: 'park', status: 'approved', createdAt: new Date(Date.now() - 9 * 86400000).toISOString(), code: '' });
+  const bossDays = []; for (let n = 0; dstr(n) >= '2026-10-19'; n++) if (n % 20 !== 7) bossDays.unshift(dstr(n));
+  stats = [{ uid: 'U1', id: 'boss', days: bossDays, wk: 87, lw: 64, streak: 5, done: 12, due: 14, act7: 95, pct: 81, ver: '3.4.0', at: ago(10) },
+    { uid: 'U4', id: 'park', days: [dstr(9), dstr(8)], wk: 10, lw: -1, streak: 0, done: 1, due: 6, act7: 0, pct: 20, ver: '3.4.0', at: ago(60 * 24 * 8) }];
+  const V = open({ member: { id: 'boss', admin: true, uid: 'U1' } });
+  await sleep(300);
+  await V.go('#more');
+  ok(/회원 현황/.test(V.txt()) && V.d.querySelector('[data-act="go"][data-h="members"]'), '관리자 더보기: 관리 → 회원 현황 줄');
+  V.click('[data-act="go"][data-h="members"]'); await sleep(60);
+  const order = () => [...V.d.querySelectorAll('#view .mrow')].map(r => r.dataset.uid).join();
+  ok(V.w.location.hash === '#members' && dev.member.some(x => x[0] === 'list') && dev.member.some(x => x[0] === 'stat-list'), '회원 현황 → 회원 목록과 방문 기록을 불러옴');
+  const vt = V.txt();
+  ok(/4회원/.test(vt) && /1오늘 방문/.test(vt) && /1오래 안 옴/.test(vt), '위 네 칸: 회원·오늘 방문·7일 안·7일 넘게 안 옴');
+  ok(order() === 'U4,U1,U2,U3', '기본은 방문 비율 낮은 순(기록 없는 사람은 맨 아래)');
+  const pk = V.d.querySelector('.mrow[data-uid="U4"]').textContent, bs = V.d.querySelector('.mrow[data-uid="U1"]').textContent;
+  ok(/마지막 방문 8일 전/.test(pk) && /방문 2일 \/ 가입 10일/.test(pk) && /20%방문/.test(pk) && V.d.querySelector('.mrow[data-uid="U4"] .mwarn') && V.d.querySelector('.mrow[data-uid="U4"] .mpct.lo'), 'park: 마지막 방문·가입 대비 방문·비율(낮으면 호박색)');
+  ok(/마지막 방문 오늘/.test(bs) && /boss \(나\)/.test(bs) && /이번 주 필수 87% · 지난주 64% · 세트 12\/14 · 연속 5일 · 하루 1시간 35분 · 예상 81%/.test(bs) && V.d.querySelectorAll('.mrow[data-uid="U1"] .vstrip i').length === 28, 'boss: 공부 요약 한 줄과 최근 28일 띠');
+  ok(/지난주/.test(bs) && !/지난주/.test(pk), '점수 없는 주(-1)는 쓰지 않음');
+  ok(!V.d.querySelector('.mrow[data-uid="U1"] .macts') && V.d.querySelectorAll('.mrow[data-uid="U4"] .mact').length === 3, '나(관리자) 줄은 동작 없음, 승인된 사람은 문자·강퇴·삭제');
+  const sortBy = async k => { const sel = V.d.querySelector('#mbSort'); sel.value = k; sel.dispatchEvent(new V.w.Event('change', { bubbles: true })); await sleep(20); };
+  await sortBy('high'); ok(order() === 'U1,U4,U2,U3', '방문 비율 높은 순');
+  await sortBy('away'); ok(order() === 'U4,U1,U2,U3', '오래 안 온 순');
+  await sortBy('join'); ok(order() === 'U4,U2,U1,U3', '가입 최신순');
+  await sortBy('wk'); ok(order() === 'U4,U1,U2,U3', '이번 주 필수 낮은 순');
+  await sortBy('low');
+  V.click('[data-act="mb-st"][data-k="pending"]'); await sleep(20);
+  ok(order() === 'U2' && /승인 전이라 방문 기록이 없어요/.test(V.txt()) && ['mb-ok', 'mb-no', 'mb-del'].every(a => V.d.querySelector(`.mrow[data-uid="U2"] [data-act="${a}"]`)), '대기만 보기: 승인·거절·삭제');
+  V.click('[data-act="mb-st"][data-k="rejected"]'); await sleep(20);
+  ok(order() === 'U3' && ['mb-ok', 'mb-msg', 'mb-del'].every(a => V.d.querySelector(`.mrow[data-uid="U3"] [data-act="${a}"]`)), '거절만 보기: 승인·문자·삭제');
+  V.click('[data-act="mb-st"][data-k="all"]'); await sleep(20);
+  V.click('.mrow[data-uid="U4"] .mfront'); await sleep(20);
+  ok(V.d.querySelector('.mrow[data-uid="U4"]').classList.contains('open'), '줄을 누르면 동작 칸이 열림');
+  V.click('.mrow[data-uid="U4"] .mfront'); await sleep(20);
+  ok(!V.d.querySelector('.mrow.open'), '다시 누르면 닫힘');
+  const tch = (type, el, x, y) => { const ev = new V.w.Event(type, { bubbles: true, cancelable: true }); ev[type === 'touchend' ? 'changedTouches' : 'touches'] = [{ clientX: x, clientY: y }]; if (type === 'touchend') ev.touches = []; el.dispatchEvent(ev); };
+  let fr = V.d.querySelector('.mrow[data-uid="U4"] .mfront');
+  tch('touchstart', fr, 300, 300); tch('touchmove', fr, 280, 301); tch('touchmove', fr, 220, 302); tch('touchend', fr, 220, 302); await sleep(20);
+  ok(V.d.querySelector('.mrow[data-uid="U4"]').classList.contains('open') && !V.d.querySelector('.mrow[data-uid="U1"].open'), '왼쪽으로 밀면 그 줄만 열림');
+  V.click('.mrow[data-uid="U4"] .mfront'); await sleep(20);
+  ok(V.d.querySelector('.mrow[data-uid="U4"]').classList.contains('open'), '밀고 바로 따라오는 누르기는 무시(닫히지 않음)');
+  fr = V.d.querySelector('.mrow[data-uid="U4"] .mfront');
+  tch('touchstart', fr, 10, 300); tch('touchmove', fr, 30, 301); tch('touchmove', fr, 100, 302); tch('touchend', fr, 100, 302); await sleep(20);
+  ok(V.w.location.hash === '#members' && !V.d.querySelector('.mrow.open'), '열린 줄에서 오른쪽으로 밀면 닫기만(왼쪽 가장자리여도 뒤로 가지 않음)');
+  tch('touchstart', fr, 300, 300); tch('touchmove', fr, 302, 330); tch('touchmove', fr, 240, 400); tch('touchend', fr, 240, 400); await sleep(20);
+  ok(!V.d.querySelector('.mrow.open'), '세로로 먼저 움직이면 스크롤(열지 않음)');
+  dev.answers.push(false); V.click('[data-act="mb-kick"][data-uid="U4"]'); await sleep(40);
+  ok(/park 님을 강퇴할까요/.test(dev.asked[dev.asked.length - 1]) && !dev.member.some(x => x[0] === 'set' && x[1].uid === 'U4'), '강퇴: 묻고, 취소하면 그대로');
+  dev.member.length = 0; dev.answers.push(true); V.click('[data-act="mb-kick"][data-uid="U4"]'); await sleep(60);
+  ok(dev.member.some(x => x[0] === 'set' && x[1].uid === 'U4' && x[1].status === 'rejected') && /park 님을 강퇴했어요/.test(V.toast()) && dev.member.some(x => x[0] === 'stat-list'), '강퇴 → 거절로 바꿈 + 알림 + 다시 불러옴');
+  V.click('[data-act="mb-ok"][data-uid="U2"]'); await sleep(60);
+  ok(dev.member.some(x => x[0] === 'set' && x[1].uid === 'U2' && x[1].status === 'approved') && /kim 님을 승인했어요/.test(V.toast()), '대기 → 승인');
+  V.click('[data-act="mb-no"][data-uid="U2"]'); await sleep(60);
+  ok(dev.member.some(x => x[0] === 'set' && x[1].uid === 'U2' && x[1].status === 'rejected') && /kim 님을 거절했어요/.test(V.toast()), '대기 → 거절');
+  dev.answers.push(true); V.click('[data-act="mb-del"][data-uid="U4"]'); await sleep(60);
+  ok(/park 아이디를 지울까요\? 방문 기록도 함께/.test(dev.asked[dev.asked.length - 1]) && dev.member.some(x => x[0] === 'del' && x[1].uid === 'U4' && x[1].id === 'park') && /park 아이디를 지웠어요/.test(V.toast()), '삭제: 묻고 → 아이디·방문 기록 지우기');
+  V.click('[data-act="mb-msg"][data-uid="U4"]'); await sleep(60);
+  ok(V.w.location.hash === '#inbox/U4' && V.d.querySelector('#rpText') && /park 님에게 답장/.test(V.txt()) && !V.d.querySelector('[data-act="ibx-del"]'), '문자 → 문자를 보낸 적 없는 사람도 답장 칸(지울 문자 없음)');
+  await V.go('#members'); await sleep(20);
+  dev.statFail = 'PERMISSION_DENIED'; V.click('[data-act="mb-reload"]'); await sleep(60);
+  ok(/Firebase 규칙을 새로 게시해야 방문 기록이 보여요/.test(V.txt()) && V.d.querySelectorAll('.mrow').length === 4 && /앱 3.4.0을 열면 방문 기록이 와요/.test(V.txt()), '규칙 게시 전: 안내 + 회원 목록은 그대로');
+  dev.statFail = null;
+  await V.go('#admin'); await sleep(40);
+  ok(V.d.querySelector('[data-act="go"][data-h="members"]'), '승인 관리 → 회원 현황 단추');
+  ok(V.errors.length === 0, '회원 현황 콘솔 오류 없음 ' + V.errors.slice(0, 3).join(' | '));
+  MEMBERS.pop(); stats = [];
+
   // 5) 회원: 문자함 단추 없음, 더보기 → 관리자에게 문자 보내기
   msgs = MSGS(); dev.member.length = 0;
+  { const st = JSON.parse(disk.pe_state_v1); if (st.tk) delete st.tk.stAt; disk.pe_state_v1 = JSON.stringify(st); }   // 앞 휴대폰들이 오늘 보낸 표시(같은 가짜 저장소)
   const W = open({ member: { id: 'kim', admin: false, uid: 'U2' } });
   await sleep(300);
   await W.go('#today');
   ok(!W.d.querySelector('.ibx:not(.more)') && !dev.member.some(x => x[0] === 'unread') && dev.member.some(x => x[0] === 'thread'), '회원: 답장이 없으면 문자함 단추 없음, 안 읽은 수는 세지 않고 답장만 받아 옴');
+  const sp = dev.member.filter(x => x[0] === 'stat-push');
+  ok(sp.length === 1 && sp[0][1].days.includes(dstr(0)) && sp[0][1].ver === W.pe.APP_VER && typeof sp[0][1].wk === 'number' && typeof sp[0][1].streak === 'number' && sp[0][1].tr && sp[0][1].exam && !('cards' in sp[0][1]), '회원 앱: 앱을 연 날·공부 요약을 보냄(학습 기록은 안 보냄)');
+  W.d.dispatchEvent(new W.w.Event('visibilitychange')); await sleep(40);
+  ok(dev.member.filter(x => x[0] === 'stat-push').length === 1 && W.pe.S().tk.stAt > 0, '같은 날 3시간 안에는 다시 보내지 않음');
+  await W.go('#settings'); ok(/관리자는 회원 현황에서 이 아이디가 앱을 연 날과 공부 요약/.test(W.txt()), '설정: 관리자가 보는 것 알림');
+  await W.go('#more'); ok(/앱을 연 날과 공부 요약만 관리자에게 보여요/.test(W.txt()), '더보기: 관리자에게 보이는 것 알림');
   await W.go('#more');
   W.click('[data-act="go"][data-h="msg"]'); await sleep(40);
   ok(W.w.location.hash === '#msg' && W.d.querySelector('#msgText'), '더보기 → 관리자에게 문자 보내기');

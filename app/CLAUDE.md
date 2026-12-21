@@ -3,7 +3,7 @@
 ## 목표
 
 `web/` 폴더의 웹앱(예전 Netlify PWA)을 화면·기능·데이터 그대로 아이폰 앱으로 만든다. Netlify 웹앱은 2026-10에 내렸고, 이제 `web/`은 아이폰 앱의 화면 원본이다.
-학습 기록은 각자 휴대폰에만 둔다. 공유, 랭킹처럼 다른 사용자와 이어지는 기능은 넣지 않는다.
+학습 기록은 각자 휴대폰에만 둔다. 공유, 랭킹처럼 다른 사용자와 이어지는 기능은 넣지 않는다(3.4.0부터 관리자만 회원마다 앱을 연 날과 공부 요약 숫자를 본다, 아래 "회원 현황").
 예외 하나: 관리자가 승인한 휴대폰만 앱을 여는 회원 승인(비밀번호 없는 아이디, 휴대폰마다 하나 고정). 서버 코드 없이 Firebase(익명 Authentication + Firestore)를 REST로 부른다(`docs/firebase-setup.md`).
 
 ## 이 저장소에서 지킬 것
@@ -40,7 +40,7 @@
 1. 자료 저장소 주소와 JSON 형식. 예약 작업이 이 형식으로 계속 올리므로 앱이 거기에 맞춘다. 저장소(woos-lee94/gisulsa-data)는 공개로 두고, 앱은 인증 없이 raw 주소로 읽는다.
 2. 백업 JSON 형식 `{"state": S, "sets": SETS}`. 웹앱의 더보기 → 백업에서 복사한 기록을 앱의 복원에 붙여 넣으면 진도·오답·받은 세트가 그대로 이어져야 한다.
 3. 간격·다시 보기·시험 날짜·주차·D-day 계산(화면 구성과 문구는 v3.0.0에서 정리): 간격반복 간격 [0,1,3,7,14,30,60]일, 세트 복습 1·3·7·14·30일, 정기시험 날짜 규칙, 주차 지도, D-day. 새 기록은 `S`에 더하기만 하고(`tk`·`today`·`wk`·`mockp[D].g/.sc`·`settings.budget`·`sp[D].rvd`, v3.1 `days`·`wk[주].cu·ph·gn·gd·off·left`·`settings.nextTarget·schUndo·schSent·schSig·slipNo`), 예전 백업도 그대로 복원된다. 시험 일정을 미뤄도 `computePlan`·`buildMap`·정기시험 규칙은 그대로이고 바뀌는 날만 정한다.
-4. 서버를 두지 않는다. 원격 푸시도 서버가 필요하므로 쓰지 않는다. 회원 승인만 Firebase(관리형, 서버 코드 없음)를 쓰고 학습 기록은 보내지 않는다.
+4. 서버를 두지 않는다. 원격 푸시도 서버가 필요하므로 쓰지 않는다. 회원 승인만 Firebase(관리형, 서버 코드 없음)를 쓰고 학습 기록은 보내지 않는다(3.4.0부터 앱을 연 날과 공부 요약 숫자만 `stats/{uid}`, 아래 "회원 현황").
 
 ## 만드는 방식: Expo(EAS) + WebView
 
@@ -108,7 +108,7 @@
 
 ## 앱 폴더
 
-- `web/`: 앱 화면 원본(v3.3.3, 네이티브 다리 포함). `index.html`의 `?v=N`(지금 9)은 `tests/app.test.js`가 스크립트를 찾는 표시라 남겨 둔다. 버전은 `app.js`의 `APP_VER`, `app.json`의 `expo.version`, `package.json`의 `version`(과 `package-lock.json`의 앱 줄 두 곳)을 함께 올린다(`tests/native.test.js`가 확인)
+- `web/`: 앱 화면 원본(v3.4.0, 네이티브 다리 포함). `index.html`의 `?v=N`(지금 9)은 `tests/app.test.js`가 스크립트를 찾는 표시라 남겨 둔다. 버전은 `app.js`의 `APP_VER`, `app.json`의 `expo.version`, `package.json`의 `version`(과 `package-lock.json`의 앱 줄 두 곳)을 함께 올린다(`tests/native.test.js`가 확인)
 - `tests/`: jsdom 회귀 검사와 가짜 저장소(`tests/fake/data`)
 - 확대 막기: `index.html` viewport에 `maximum-scale=1, user-scalable=no`(WKWebView는 이것을 따른다. 글자 칸을 누를 때 16px보다 작은 칸이 확대되던 것도 막는다), `styles.css`의 `html{touch-action:manipulation}`(두 번 눌러 확대)
 - `assets/icon-1024.png`: iOS 앱 아이콘
@@ -199,6 +199,23 @@
 - 새로 설치한 휴대폰(`S_NEW`, `newRec`): `recFrom` = 오늘, 처음 받아 온 저장소 일정(index.json `plan`)을 한 번 따른다(`S.tk.planAdopt = 'due'`).
 - `planHeal`(sync에서 받은 뒤, `planPush` 앞, 한 번 `S.tk.planHeal`): 새로 설치했거나 3.3.0 초기화로 기본 일정이 된 기록(저장소 일정이 시작한 뒤에 만듦 `S.created` ≥ `plan.start`, 시작일 = `PLAN_START`, 기다리는 바꾸기·되돌리기 없음)은 저장소 일정의 시작일(`begin` 또는 `start`)·목표 회차를 쓰고(관리자는 비어 있던 하루 외울 용어도), `pushSig`를 지워 예약 작업에 다시 보낸다. 3.3.0 초기화 기록은 `recFrom` = `S.created`. 예전 기록(그 전에 만듦)은 그대로.
 - 검사: `plan.test.js` 76(초기화: 설정 그대로·기록 시작일·밀린 것 없음·이번 주 세트 줄 목·금·분석, 3.3.0 초기화 기록 되돌림·한 번만, 예전 기록 그대로, 새로 설치는 저장소 일정을 받을 때까지 기다림), `native.test.js` 초기화 확인 문구.
+
+## 회원 현황(3.4.0, app.js "17-5")
+
+관리자가 회원마다 최근에 꾸준히 앱을 여는지, 공부를 잘 하고 있는지 보고, 줄을 밀어 문자·강퇴·삭제한다.
+
+- 보내기(회원 앱, 관리자 포함 승인된 휴대폰): `stPush()`가 `stNow()`를 `PE_IO.memberCall('stat-push')` → `member.statPush`로 Firestore `stats/{uid}`에 쓴다. 칸: `id`(회원 문서와 같아야) · `days` 앱을 연 날(`S.cal[날짜].in`이 있는 날, 공백으로 이은 글, 1000일까지) · `wk` 이번 주 필수 %(`weekBoard(t).pct`, 시험이 든 주 등 점수 없는 주 -1) · `lw` 지난주 %(`S.wk[지난주].p`) · `streak`(`streak()`) · `done`·`due` 핵심을 끝낸 세트/온 세트(`anaCalc`) · `pct` 시험 전날까지 끝낼 어림(`anaCalc.cover`) · `act7` 최근 7일 하루 평균 공부 분(`actAvg(7)`) · `wkn` 주차 · `tr`·`exam` 목표 · `ver` 앱 버전 · `at` 서버 시각. 카드·오답·답안 같은 학습 기록은 보내지 않는다.
+  - `statPush`는 서버에 있던 `days`와 합친다(초기화·복원으로 이 휴대폰 달력이 줄어도 방문 기록이 남음). 처음 보낼 때 학습 달력의 지난 접속도 함께 가서 3.4.0 전 방문도 보인다. 승인 상태가 아니면 보내지 않고 false.
+  - 때: 받아 오기 끝(`sync`의 `planPush` 뒤)과 앱이 앞으로 올 때, 그날 처음이거나 3시간 지났을 때만(`S.tk.stAt` ms). 못 보내면(규칙 게시 전·인터넷 없음) 30분 동안 다시 하지 않는다(`ST.fail`, 메모리). 알림·오류 표시 없음.
+  - 알림: 설정의 아이디 칸("관리자는 회원 현황에서 이 아이디가 앱을 연 날과 공부 요약…을 봐요. 카드·오답·답안 같은 학습 기록은 보내지 않아요."), 더보기 맨 아래 "학습 기록은 이 휴대폰에만 저장돼요(앱을 연 날과 공부 요약만 관리자에게 보여요)."
+- 회원 현황(`#members`, `vMembers`, `PARENT.members = 'more'`): 더보기 → 관리 → "회원 현황"과 승인 관리 위 단추. `ADM`(승인 관리·문자함과 같은 목록)과 `STL`(`stat-list` → `member.statList`)을 합친다(`mbList`·`mbInfo`: 가입한 날 = `createdAt`을 이 휴대폰 날짜로, 그날부터 오늘까지 연 날 수 ÷ 날 수 = 방문 비율, 마지막 방문·며칠 전, 최근 7·28일).
+  - 위 네 칸(회원 · 오늘 방문 · 7일 안 방문 · 오래 안 옴 = 7일 넘게 안 연 승인 회원), 상태 거르기 `.seg.mbst`(전체·승인·대기·거절, `MBV.st`), 정렬 `#mbSort`(`MB_SORT`: 방문 비율 낮은 순(기본)·높은 순·최근 방문순·오래 안 온 순·가입 최신순·이번 주 필수 낮은 순, 기록 없는 사람은 맨 아래, `mbSort`). 화면 상태 `MBV`는 메모리.
+  - 줄(`mbRow`): 첫 글자 동그라미(오늘 연 사람은 파랑) · 아이디 · 상태 · "마지막 방문 오늘/어제/n일 전"(7일 넘으면 호박색) · "방문 n일 / 가입 m일" · 오른쪽 비율 %(50% 아래 호박색) · 최근 28일 띠(`.vstrip`, 파랑 = 연 날, 가입 전 날은 빈 칸) · 최근 7일·28일·앱 버전 · 공부 요약 한 줄(이번 주 필수 · 지난주 · 세트 n/m · 연속 · 하루 · 예상, 없는 값은 뺌). 기록이 없으면 승인된 사람은 "앱 3.4.0을 열면 방문 기록이 와요", 대기·거절은 "승인 전이라 방문 기록이 없어요".
+  - 동작 칸(`mbActs`, 줄 뒤 오른쪽 `.macts`, 버튼마다 72px, `--aw`): 승인된 사람 문자(`mb-msg` → `#inbox/uid`, 문자를 보낸 적 없는 사람도 `ibxBare`로 답장 칸) · 강퇴(`mb-kick`, 묻고 → 거절로, 다시 승인 가능) · 삭제(`mb-del`, 묻고 → `del`, 아이디·방문 기록), 대기 승인·거절·삭제, 거절 승인·문자·삭제. 나(관리자) 줄은 없음. 하고 나면 `ADM`·`STL`을 다시 불러온다(`mbRun`).
+  - 밀기: 줄(`.mfront`)을 가로로 8px 넘게 먼저 움직이면 끌고(세로면 스크롤), 60px(동작 칸이 좁으면 그 반) 넘게 밀면 열림, 열린 줄은 오른쪽으로 40px 넘게 밀면 닫힘. 열린 줄은 하나(`MBV.open`). 누르면(`mb-tap`) 열고 닫기(밀고 바로 따라오는 누르기는 무시). 열린 줄 위에서는 왼쪽 가장자리 밀기(뒤로)를 하지 않는다. 낱말 꾹 누르기는 끔(`GL_SKIP`의 `.mlist`).
+  - 규칙 게시 전(`stat-list`가 PERMISSION_DENIED): "Firebase 규칙을 새로 게시해야 방문 기록이 보여요" 안내와 회원 목록·동작은 그대로.
+- Firestore `stats/{uid}`(`firebase/firestore.rules`): 본인·관리자 get, 관리자 list, 본인이 승인 상태일 때만 create·update(칸 `hasOnly`, `id`·`days`·`at` 필수, `days` 정규식·11000자, 정수 칸 범위, `tr`·`exam`·`ver` 형식, `at == request.time`), 본인·관리자 delete. `member.remove`(아이디 지우기)·`removeMember`(관리자 삭제)가 함께 지운다(규칙 게시 전이면 건너뜀). members의 `hasOnly`는 그대로.
+- 검사: `npm run test:firebase`(보내기·합치기·범위 자르기·관리자 목록, 회원은 목록 못 봄, 거절·대기·아이디 없음은 안 보냄, 남의 현황·남의 아이디·날짜 형식·길이·범위·모르는 칸·서버 시각 없이 막기, 아이디 지우기·관리자 삭제 때 함께 지움), `native.test.js` 4b(더보기 줄, 불러오기, 네 칸, 정렬 다섯, 거르기, 누르기·밀기·세로 스크롤·가장자리, 강퇴 묻기·취소, 승인·거절·삭제, 문자 보낸 적 없는 사람 답장 칸, 규칙 전 안내, 승인 관리 단추)와 5(회원 앱 보내기, 3시간 안 다시 안 보냄, 설정·더보기 알림).
 
 ## 못 한 공부·분석 탭(3.3.0)
 
@@ -339,7 +356,7 @@
   - 휴대폰 구분은 IP가 아니라 Firebase 익명 계정. 그 refresh token을 expo-secure-store 키체인(`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`)에 둔다. 토큰이 무효(400)일 때만 새 계정을 만든다.
   - Firestore: `members/{uid}`(id·status·createdAt·code), `ids/{아이디}`(uid, 중복 방지), `codes/{코드}`(바로 승인), `admins/{uid}`(콘솔에서만 만든다), `msgs/{자동 ID}`(3.0.1, 관리자에게 보낸 문자: uid·id·text 500자·from join|wait|app·dev "iOS 18.1 · 앱 3.0.1"·at 서버 시각·read), `replies/{rid}`(3.1.3, 관리자 답장: uid·id(그 회원 문서의 아이디와 같아야)·text 1~500자·dec approved|rejected(승인·거절과 함께 보냈을 때)·at 서버 시각·read. 관리자만 만들고, 받은 사람은 자기 것만 읽고 read만 true로 바꾸고 지운다), `config/plan`(3.2.1, 관리자 앱의 시험 일정: start·begin·target·rounds·tr·exam·next·nfrom·nexam 문자열과 at 서버 시각. 관리자만 쓰고 누구나 읽는다(예약 작업이 로그인 없이 읽음), 형식은 규칙이 정규식으로 막음). members의 `hasOnly` 칸은 늘리지 않는다(예전 앱과 규칙이 같이 돌게 새 컬렉션으로). 문자는 아이디를 만든 뒤 따로 보낸다(규칙 게시 전이면 문자만 실패). 관리자는 모두 읽고 read만 바꾸며, 본인은 자기 것만 읽고 지운다(아이디 지우기 때 함께). 아이디 만들기는 members·ids를 commit 한 번으로 만들고, 규칙이 `getAfter`로 둘을 묶는다. commit 본문의 문서 이름은 인코딩하지 않는다(한글 아이디).
   - 승인 전에는 WebView 대신 `Gate` 화면만 띄운다. 승인된 상태는 키체인에 캐시해 인터넷 없이도 열고, 앱이 앞으로 올 때 다시 확인한다. 대기 중에는 15초마다 확인.
-  - 웹 쪽: `PE_NATIVE.member`({id, admin, uid}) → 더보기에 아이디, 관리자면 "문자함"·"승인 관리"(`#admin`, `vAdmin`), 회원이면 "관리자와 문자"(`#msg`, `vMsg`: 보내기 + 주고받은 말, 새 답장은 탭 첫 화면 오른쪽 위 `.ibx.mt` 단추와 더보기 줄에 "새 답장 n개". 답장은 `thread`로 5분에 한 번·앱으로 돌아올 때·`#msg`를 열 때 받아 오고, 화면을 연 뒤 `reply-read`로 읽음), 설정에 "아이디 지우기"(애플 5.1.1(v) 앱 안 계정 삭제). 요청은 `PE_IO.memberCall(op)` → `host.js`의 `member`(`MEMBER_OPS`: list·set·del·code-add·code-del·remove·unread·msg-read·msg-del·msg-send·reply·thread·reply-read·plan만).
+  - 웹 쪽: `PE_NATIVE.member`({id, admin, uid}) → 더보기에 아이디, 관리자면 "문자함"·"승인 관리"(`#admin`, `vAdmin`)·"회원 현황"(`#members`, 3.4.0), 회원이면 "관리자와 문자"(`#msg`, `vMsg`: 보내기 + 주고받은 말, 새 답장은 탭 첫 화면 오른쪽 위 `.ibx.mt` 단추와 더보기 줄에 "새 답장 n개". 답장은 `thread`로 5분에 한 번·앱으로 돌아올 때·`#msg`를 열 때 받아 오고, 화면을 연 뒤 `reply-read`로 읽음), 설정에 "아이디 지우기"(애플 5.1.1(v) 앱 안 계정 삭제). 요청은 `PE_IO.memberCall(op)` → `host.js`의 `member`(`MEMBER_OPS`: list·set·del·code-add·code-del·remove·unread·msg-read·msg-del·msg-send·reply·thread·reply-read·plan·fig-*·stat-push·stat-list만).
   - 관리자 문자함(`#inbox`, `#inbox/uid`, `vInbox`): 탭 첫 화면(다섯 탭) 맨 위 오른쪽 `.ibxrow .ibx` 단추에 안 읽은 수(`.bdg`, 99+). 수는 `unread`(Firestore 세기 요청, 문서를 읽지 않음)로 탭 첫 화면을 그릴 때 1분에 한 번·앱으로 돌아올 때 센다(`IBX`, `ibxPoll`). 목록·문자는 `list`의 `msgs`(ADM과 함께, 규칙 게시 전이면 null → 안내). 사람을 열면(`onEnter`·목록을 받은 뒤) `ibxSeen`이 읽음으로. 승인 대기 줄에 마지막 문자. 사람 화면에 답장 칸(`#rpText`, 쓰던 답장은 `SV['rp:'+uid]`)과 "승인하고 보내기"·"답장만 보내기"·"거절하고 보내기"(`ibx-reply`, 상태에 맞는 두세 개. 답장 없이 승인·거절을 누르면 상태만 바꾼다. 상태는 members 갱신, 답장은 `replies`), 문자와 보낸 답장(`.msg.rp`)을 새것부터 섞어 보인다. 아이디를 지운 사람에게는 답장할 수 없다. 지우기는 그 사람의 문자와 보낸 답장을 함께.
   - `Gate`: 아이디 만들기에 "관리자에게 보낼 말"(초대 코드 없이 승인을 기다릴 때는 꼭 적는다), 승인 대기·거절 화면에서 더 보내기와 "관리자와 주고받은 말"(새것 5개, 관리자 답장·승인과 함께·새 답장 표시. `member.thread()`를 확인할 때마다 받아 오고 새 답장은 읽음으로). `App.js`의 `DEV`가 iOS·앱 버전(기기 이름·위치는 넣지 않는다).
   - Firebase 값은 EAS 환경 변수 `EXPO_PUBLIC_FIREBASE_API_KEY`·`EXPO_PUBLIC_FIREBASE_PROJECT_ID`(production)로만 넣는다. 없으면 "설정이 빠진 빌드" 화면.
